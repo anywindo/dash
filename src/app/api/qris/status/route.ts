@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { authenticateKioskUser } from "@/lib/apiAuth";
-import type { Transaction } from "@/types/database";
+import { decryptServerKey } from "@/lib/crypto";
+import {
+  fetchMidtransTransactionStatus,
+  mapMidtransStatus,
+} from "@/lib/midtrans";
+import type { TenantPaymentConfig, Transaction } from "@/types/database";
 
 export const runtime = "nodejs";
 export const preferredRegion = "sin1";
@@ -50,6 +55,78 @@ export async function GET(request: Request) {
     }
 
     let currentStatus = tx.status;
+    let paidAt = tx.paid_at;
+
+    // Active fallback: query Midtrans directly if still pending (handles delayed/misconfigured webhooks)
+    if (currentStatus === "pending") {
+      const { data: paymentConfig } = await auth.admin
+        .from("tenant_payment_configs")
+        .select("*")
+        .eq("tenant_id", tx.tenant_id)
+        .maybeSingle<TenantPaymentConfig>();
+
+      if (paymentConfig) {
+        try {
+          const serverKey = decryptServerKey(
+            paymentConfig.server_key_encrypted,
+            paymentConfig.server_key_iv
+          );
+          const remote = await fetchMidtransTransactionStatus({
+            serverKey,
+            environment: paymentConfig.environment,
+            orderId: tx.order_id,
+          });
+
+          if (remote) {
+            const mapped = mapMidtransStatus(
+              remote.transactionStatus,
+              remote.fraudStatus
+            );
+            const parsedGross = Number(remote.grossAmountRaw);
+            const amountMatches =
+              Number.isFinite(parsedGross) &&
+              Math.round(parsedGross) === tx.amount_idr;
+
+            if (
+              mapped &&
+              mapped !== "pending" &&
+              (mapped !== "paid" || amountMatches)
+            ) {
+              const nowIso = new Date().toISOString();
+              const updatePayload: Record<string, unknown> = {
+                status: mapped,
+                raw_webhook: remote.raw,
+              };
+              if (remote.providerTxId) {
+                updatePayload.provider_tx_id = remote.providerTxId;
+              }
+              if (mapped === "paid") {
+                updatePayload.paid_at = nowIso;
+              }
+
+              const { data: updatedTx } = await auth.admin
+                .from("transactions")
+                .update(updatePayload)
+                .eq("id", tx.id)
+                .eq("status", "pending")
+                .select("status, paid_at")
+                .maybeSingle<{
+                  status: Transaction["status"];
+                  paid_at: string | null;
+                }>();
+
+              if (updatedTx) {
+                currentStatus = updatedTx.status;
+                paidAt = updatedTx.paid_at;
+              }
+            }
+          }
+        } catch {
+          // Ignore transient Midtrans status lookup errors and rely on local status / next poll
+        }
+      }
+    }
+
     if (
       currentStatus === "pending" &&
       new Date(tx.expires_at).getTime() <= Date.now()
@@ -71,7 +148,7 @@ export async function GET(request: Request) {
       orderId: tx.order_id,
       amountIdr: tx.amount_idr,
       status: currentStatus,
-      paidAt: tx.paid_at,
+      paidAt,
       expiresAt: tx.expires_at,
     });
   } catch (err) {

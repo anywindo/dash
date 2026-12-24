@@ -148,3 +148,70 @@ export function mapMidtransStatus(
       return null;
   }
 }
+
+export interface MidtransStatusResult {
+  statusCode: string;
+  transactionStatus: string;
+  fraudStatus: string | null;
+  grossAmountRaw: string;
+  providerTxId: string | null;
+  raw: Record<string, unknown>;
+}
+
+export async function fetchMidtransTransactionStatus(params: {
+  serverKey: string;
+  environment: PaymentEnvironment;
+  orderId: string;
+}): Promise<MidtransStatusResult | null> {
+  const baseUrl =
+    params.environment === "production"
+      ? "https://api.midtrans.com"
+      : "https://api.sandbox.midtrans.com";
+
+  const authHeader = Buffer.from(`${params.serverKey}:`, "utf8").toString(
+    "base64"
+  );
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/v2/${encodeURIComponent(params.orderId)}/status`,
+      {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Basic ${authHeader}`,
+        },
+        cache: "no-store",
+      }
+    );
+
+    const data = (await response.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+    if (!response.ok || !data || String(data.status_code ?? "") === "404") {
+      return null;
+    }
+
+    const transactionStatus =
+      typeof data.transaction_status === "string"
+        ? data.transaction_status.trim()
+        : "";
+    if (!transactionStatus) return null;
+
+    return {
+      statusCode: String(data.status_code ?? ""),
+      transactionStatus,
+      fraudStatus:
+        typeof data.fraud_status === "string" ? data.fraud_status.trim() : null,
+      grossAmountRaw: String(data.gross_amount ?? ""),
+      providerTxId:
+        typeof data.transaction_id === "string"
+          ? data.transaction_id.trim()
+          : null,
+      raw: data,
+    };
+  } catch {
+    return null;
+  }
+}
