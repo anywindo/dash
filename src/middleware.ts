@@ -1,7 +1,37 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+const KIOSK_CORS_HEADERS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Tenant-Id",
+  "Access-Control-Max-Age": "86400",
+};
+
+function isKioskApiPath(pathname: string): boolean {
+  return (
+    pathname.startsWith("/api/devices/") || pathname.startsWith("/api/qris/")
+  );
+}
+
 export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  if (isKioskApiPath(pathname)) {
+    if (request.method === "OPTIONS") {
+      return new NextResponse(null, {
+        status: 204,
+        headers: KIOSK_CORS_HEADERS,
+      });
+    }
+
+    const apiResponse = NextResponse.next();
+    for (const [key, value] of Object.entries(KIOSK_CORS_HEADERS)) {
+      apiResponse.headers.set(key, value);
+    }
+    return apiResponse;
+  }
+
   let response = NextResponse.next({
     request: {
       headers: request.headers,
@@ -48,8 +78,6 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
-
   if (!user && pathname.startsWith("/dashboard")) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
@@ -66,5 +94,10 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/login"],
+  matcher: [
+    "/dashboard/:path*",
+    "/login",
+    "/api/devices/:path*",
+    "/api/qris/:path*",
+  ],
 };
