@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -22,7 +22,20 @@ export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [password, setPassword] = useState("");
+
+  useEffect(() => {
+    try {
+      const savedEmail = window.localStorage.getItem("ibooth_dash_remember_email");
+      if (savedEmail) {
+        setEmail(savedEmail);
+        setRememberMe(true);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
   const [businessName, setBusinessName] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -101,6 +114,16 @@ export default function LoginPage() {
           error?: string;
         };
         throw new Error(payload.error || "Gagal menyiapkan akun tenant");
+      }
+
+      try {
+        if (rememberMe && email.trim()) {
+          window.localStorage.setItem("ibooth_dash_remember_email", email.trim());
+        } else {
+          window.localStorage.removeItem("ibooth_dash_remember_email");
+        }
+      } catch {
+        // Ignore storage errors
       }
 
       router.push("/dashboard");
@@ -198,6 +221,18 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
+
+            {mode === "login" && (
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="h-4 w-4 rounded border-input accent-primary"
+                />
+                <span>Ingat email saya (Remember me)</span>
+              </label>
+            )}
 
             {turnstileSiteKey && (
               <div className="flex flex-col items-center gap-2 pt-1">

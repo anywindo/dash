@@ -81,6 +81,14 @@ export async function POST(request: Request) {
         );
       }
 
+      // Expire any stale pending force_logout commands on fresh device registration
+      await auth.admin
+        .from("device_commands")
+        .update({ status: "expired" })
+        .eq("device_id", existing.id)
+        .eq("command_type", "force_logout")
+        .eq("status", "pending");
+
       return NextResponse.json({ device: updated, tenant: auth.tenant });
     }
 
