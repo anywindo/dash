@@ -1,0 +1,120 @@
+import { NextResponse } from "next/server";
+import { getDashboardContext } from "@/lib/dashboardAuth";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { encryptServerKey } from "@/lib/crypto";
+import type { PaymentEnvironment, TenantPaymentConfig } from "@/types/database";
+
+export const runtime = "nodejs";
+export const preferredRegion = "sin1";
+
+export async function POST(request: Request) {
+  try {
+    const ctx = await getDashboardContext();
+    if (!ctx) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (!["owner", "admin"].includes(ctx.role)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const body = (await request.json().catch(() => ({}))) as {
+      environment?: PaymentEnvironment;
+      merchantId?: string;
+      serverKey?: string;
+      isEnabled?: boolean;
+    };
+
+    const environment: PaymentEnvironment =
+      body.environment === "production" ? "production" : "sandbox";
+    const merchantId =
+      typeof body.merchantId === "string" && body.merchantId.trim()
+        ? body.merchantId.trim()
+        : null;
+    const rawServerKey =
+      typeof body.serverKey === "string" ? body.serverKey.trim() : "";
+    const isEnabled = Boolean(body.isEnabled);
+
+    const admin = createSupabaseAdminClient();
+    const { data: existing } = await admin
+      .from("tenant_payment_configs")
+      .select(
+        "tenant_id, server_key_encrypted, server_key_iv, server_key_hint, key_version"
+      )
+      .eq("tenant_id", ctx.tenant.id)
+      .maybeSingle<
+        Pick<
+          TenantPaymentConfig,
+          | "tenant_id"
+          | "server_key_encrypted"
+          | "server_key_iv"
+          | "server_key_hint"
+          | "key_version"
+        >
+      >();
+
+    if (!rawServerKey && !existing) {
+      return NextResponse.json(
+        { error: "Server Key Midtrans wajib diisi untuk setup pertama" },
+        { status: 400 }
+      );
+    }
+
+    const secretFields = rawServerKey
+      ? (() => {
+          const enc = encryptServerKey(rawServerKey);
+          return {
+            server_key_encrypted: enc.encrypted,
+            server_key_iv: enc.iv,
+            server_key_hint: enc.hint,
+            key_version: enc.keyVersion,
+          };
+        })()
+      : {
+          server_key_encrypted: existing!.server_key_encrypted,
+          server_key_iv: existing!.server_key_iv,
+          server_key_hint: existing!.server_key_hint,
+          key_version: existing!.key_version,
+        };
+
+    const { data: saved, error } = await admin
+      .from("tenant_payment_configs")
+      .upsert(
+        {
+          tenant_id: ctx.tenant.id,
+          provider: "midtrans",
+          environment,
+          merchant_id: merchantId,
+          ...secretFields,
+          is_enabled: isEnabled,
+        },
+        { onConflict: "tenant_id" }
+      )
+      .select(
+        "tenant_id, provider, environment, merchant_id, server_key_hint, is_enabled, updated_at"
+      )
+      .single();
+
+    if (error || !saved) {
+      return NextResponse.json(
+        { error: error?.message || "Gagal menyimpan konfigurasi Midtrans" },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      saved: true,
+      config: {
+        environment: saved.environment,
+        merchantId: saved.merchant_id,
+        serverKeyHint: saved.server_key_hint,
+        isEnabled: saved.is_enabled,
+        updatedAt: saved.updated_at,
+      },
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Server error" },
+      { status: 500 }
+    );
+  }
+}
