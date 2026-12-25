@@ -42,6 +42,8 @@ export async function chargeMidtransQris(params: {
   amountIdr: number;
   expirySeconds: number;
   merchantName: string;
+  itemId?: string;
+  itemName?: string;
 }): Promise<MidtransChargeResult> {
   const baseUrl =
     params.environment === "production"
@@ -71,10 +73,12 @@ export async function chargeMidtransQris(params: {
       },
       item_details: [
         {
-          id: "photobooth-session",
+          id: params.itemId ?? "photobooth-session",
           price: params.amountIdr,
           quantity: 1,
-          name: `Sesi Photobooth (${params.merchantName.slice(0, 28)})`,
+          name:
+            params.itemName ??
+            `Sesi Photobooth (${params.merchantName.slice(0, 28)})`,
         },
       ],
       custom_expiry: {

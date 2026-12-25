@@ -15,6 +15,8 @@ export type TransactionStatus =
   | "failed"
   | "cancelled";
 
+export type TransactionType = "session" | "reprint";
+
 export interface Tenant {
   id: string;
   name: string;
@@ -81,6 +83,7 @@ export interface Transaction {
   device_id: string | null;
   order_id: string;
   provider: "midtrans";
+  transaction_type: TransactionType;
   provider_tx_id: string | null;
   amount_idr: number;
   qr_string: string | null;

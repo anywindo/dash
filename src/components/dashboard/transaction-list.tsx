@@ -161,9 +161,14 @@ export function TransactionList({
                     <span className="truncate font-mono text-xs font-semibold">
                       {tx.order_id}
                     </span>
-                    <Badge variant={statusVariant(tx.status)}>
-                      {tx.status}
-                    </Badge>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {tx.transaction_type === "reprint" && (
+                        <Badge variant="warning">Cetak Ulang</Badge>
+                      )}
+                      <Badge variant={statusVariant(tx.status)}>
+                        {tx.status}
+                      </Badge>
+                    </div>
                   </div>
                   <div className="flex items-center justify-between text-sm">
                     <span className="font-bold">
@@ -189,6 +194,7 @@ export function TransactionList({
               <TableHeader>
                 <TableRow>
                   <TableHead>Order ID</TableHead>
+                  <TableHead>Jenis</TableHead>
                   <TableHead>Perangkat</TableHead>
                   <TableHead>Nominal</TableHead>
                   <TableHead>Status</TableHead>
@@ -201,6 +207,13 @@ export function TransactionList({
                   <TableRow key={tx.id}>
                     <TableCell className="font-mono text-xs font-medium">
                       {tx.order_id}
+                    </TableCell>
+                    <TableCell>
+                      {tx.transaction_type === "reprint" ? (
+                        <Badge variant="warning">Cetak Ulang</Badge>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Sesi</span>
+                      )}
                     </TableCell>
                     <TableCell className="text-sm">
                       {tx.device_id
