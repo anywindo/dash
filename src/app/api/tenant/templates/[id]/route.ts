@@ -6,6 +6,7 @@ import {
   uploadFrameToCloudinary,
 } from "@/lib/cloudinary";
 import { validateTemplatePayload } from "@/lib/templates";
+import { queueTemplateSyncForTenantDevices } from "@/lib/templateSync";
 import type { TenantTemplate } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -161,6 +162,15 @@ export async function PATCH(
       void deleteFrameFromCloudinary(existing.frame_image_url);
     }
 
+    try {
+      await queueTemplateSyncForTenantDevices(admin, {
+        tenantId: ctx.tenant.id,
+        createdBy: ctx.user.id,
+      });
+    } catch {
+      // Non-fatal
+    }
+
     return NextResponse.json({ template: updated });
   } catch (err) {
     return NextResponse.json(
@@ -214,6 +224,15 @@ export async function DELETE(
 
     if (existing.frame_image_url) {
       void deleteFrameFromCloudinary(existing.frame_image_url);
+    }
+
+    try {
+      await queueTemplateSyncForTenantDevices(admin, {
+        tenantId: ctx.tenant.id,
+        createdBy: ctx.user.id,
+      });
+    } catch {
+      // Non-fatal
     }
 
     return NextResponse.json({ ok: true });

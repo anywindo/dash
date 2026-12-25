@@ -3,6 +3,7 @@ import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { uploadFrameToCloudinary } from "@/lib/cloudinary";
 import { validateTemplatePayload } from "@/lib/templates";
+import { queueTemplateSyncForTenantDevices } from "@/lib/templateSync";
 import type { TenantTemplate } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -76,6 +77,15 @@ export async function POST(request: Request) {
         { error: error?.message || "Gagal menyimpan template lokal." },
         { status: 500 }
       );
+    }
+
+    try {
+      await queueTemplateSyncForTenantDevices(admin, {
+        tenantId: ctx.tenant.id,
+        createdBy: ctx.user.id,
+      });
+    } catch {
+      // Non-fatal: manual sync remains available
     }
 
     return NextResponse.json({ template: created }, { status: 201 });

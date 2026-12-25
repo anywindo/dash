@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -124,6 +124,20 @@ export function TemplatesManager({
   const [syncingAll, setSyncingAll] = useState(false);
   const [syncingDeviceId, setSyncingDeviceId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const refreshTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    setLocalTemplates(initialLocalTemplates);
+  }, [initialLocalTemplates]);
+
+  useEffect(() => {
+    return () => {
+      for (const timerId of refreshTimersRef.current) {
+        window.clearTimeout(timerId);
+      }
+      refreshTimersRef.current = [];
+    };
+  }, []);
 
   // Sync Target modal state
   const [targetModalTpl, setTargetModalTpl] = useState<TenantTemplate | null>(
@@ -189,10 +203,35 @@ export function TemplatesManager({
         throw new Error(data.error || "Gagal mengirim perintah sinkronisasi.");
       }
       showToast(
-        `Sinkronisasi template dikirim ke ${data.syncedDevices ?? 0} perangkat kiosk.`,
+        `Sinkronisasi dua arah dikirim ke ${data.syncedDevices ?? 0} perangkat kiosk.`,
         "success"
       );
       router.refresh();
+
+      for (const timerId of refreshTimersRef.current) {
+        window.clearTimeout(timerId);
+      }
+      refreshTimersRef.current = [2500, 6000].map((delayMs) =>
+        window.setTimeout(async () => {
+          try {
+            const tplRes = await fetch("/api/tenant/templates", {
+              cache: "no-store",
+            });
+            if (tplRes.ok) {
+              const tplData = (await tplRes.json().catch(() => ({}))) as {
+                templates?: TenantTemplate[];
+              };
+              if (Array.isArray(tplData.templates)) {
+                setLocalTemplates(tplData.templates);
+              }
+            }
+          } catch {
+            // ignore background refresh error
+          } finally {
+            router.refresh();
+          }
+        }, delayMs)
+      );
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Gagal menyinkronkan template.",
@@ -456,7 +495,7 @@ export function TemplatesManager({
                   <RefreshCw
                     className={`h-4 w-4 ${syncingAll ? "animate-spin" : ""}`}
                   />
-                  {syncingAll ? "Menyinkronkan..." : "Sinkronkan ke Kiosk"}
+                  {syncingAll ? "Menyinkronkan..." : "Sinkronkan Dua Arah"}
                 </Button>
               )}
               <Button
@@ -523,7 +562,7 @@ export function TemplatesManager({
                             </span>
                           </div>
                           <p className="text-[11px] text-muted-foreground">
-                            {managedCount} template Dash terpasang
+                            {reportedLocal.length} lokal · {managedCount} tersinkron Dash
                           </p>
                         </div>
                         <Button

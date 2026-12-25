@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { extractCloudinaryPublicId } from "../src/lib/cloudinary.ts";
 import {
   buildKioskSyncTemplatesPayload,
+  isValidUuid,
   selectTemplatesForDevice,
   validateTemplatePayload,
 } from "../src/lib/templates.ts";
@@ -114,6 +115,25 @@ describe("selectTemplatesForDevice & buildKioskSyncTemplatesPayload", () => {
       payload[0].frameImage,
       "https://res.cloudinary.com/demo/image/upload/v1/frame.webp"
     );
+    assert.deepEqual(payload[0].layers, []);
+  });
+
+  it("includes layers in kiosk sync payload and validates UUIDs", () => {
+    const withLayers: TenantTemplate = {
+      ...baseTpl,
+      layers: [{ id: "layer-1", type: "text", text: "Hello" }],
+    };
+    const payload = buildKioskSyncTemplatesPayload([withLayers]);
+    assert.deepEqual(payload[0].layers, [
+      { id: "layer-1", type: "text", text: "Hello" },
+    ]);
+
+    assert.equal(
+      isValidUuid("11111111-1111-1111-1111-111111111111"),
+      true
+    );
+    assert.equal(isValidUuid("legacy-local-123"), false);
+    assert.equal(isValidUuid(null), false);
   });
 });
 

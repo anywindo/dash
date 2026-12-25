@@ -119,8 +119,12 @@ export interface ValidatedTemplateInput {
   target_device_ids: string[];
 }
 
-const UUID_REGEX =
+export const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidUuid(id: unknown): id is string {
+  return typeof id === "string" && UUID_REGEX.test(id.trim());
+}
 
 export function validateTemplatePayload(
   raw: unknown
@@ -178,7 +182,9 @@ export function validateTemplatePayload(
       ? body.background_color
       : typeof body.backgroundColor === "string"
         ? body.backgroundColor
-        : "#ffffff";
+        : typeof body.background === "string"
+          ? body.background
+          : "#ffffff";
   const backgroundColor = /^#[0-9a-fA-F]{6}$/.test(rawBg.trim())
     ? rawBg.trim()
     : "#ffffff";
@@ -370,6 +376,7 @@ export interface KioskSyncedTemplatePayload {
   bleed: number;
   backgroundColor: string;
   slots: TemplateSlot[];
+  layers: Record<string, unknown>[];
   frameImage: string;
   tags: string[];
   theme: string;
@@ -396,6 +403,7 @@ export function buildKioskSyncTemplatesPayload(
     bleed: t.bleed ?? 2,
     backgroundColor: t.background_color || "#ffffff",
     slots: Array.isArray(t.slots) ? t.slots : [],
+    layers: Array.isArray(t.layers) ? t.layers : [],
     frameImage: t.frame_image_url || "",
     tags: Array.isArray(t.tags) ? t.tags : [],
     theme: t.theme || "General",
