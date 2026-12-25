@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { decryptServerKey, verifyMidtransSignature } from "@/lib/crypto";
-import { mapMidtransStatus } from "@/lib/midtrans";
+import {
+  fetchMidtransTransactionStatus,
+  mapMidtransStatus,
+} from "@/lib/midtrans";
 import type { TenantPaymentConfig, Transaction } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -116,14 +119,38 @@ export async function POST(request: Request) {
       signatureKey,
     });
 
+    let effectiveStatusCode = statusCode;
+    let effectiveGrossAmountRaw = grossAmountRaw;
+    let effectiveTransactionStatus = transactionStatus;
+    let effectiveFraudStatus = fraudStatus;
+    let effectiveProviderTxId = providerTxId;
+    let effectivePayload = payload as Record<string, unknown>;
+    let verifiedVia: "signature" | "status_api" = "signature";
+
     if (!validSignature) {
-      return NextResponse.json(
-        { error: "Invalid Midtrans signature" },
-        { status: 401 }
-      );
+      const remote = await fetchMidtransTransactionStatus({
+        serverKey,
+        environment: paymentConfig.environment,
+        orderId,
+      });
+
+      if (!remote) {
+        return NextResponse.json(
+          { error: "Invalid Midtrans signature" },
+          { status: 401 }
+        );
+      }
+
+      verifiedVia = "status_api";
+      effectiveStatusCode = remote.statusCode || statusCode;
+      effectiveGrossAmountRaw = remote.grossAmountRaw || grossAmountRaw;
+      effectiveTransactionStatus = remote.transactionStatus;
+      effectiveFraudStatus = remote.fraudStatus;
+      effectiveProviderTxId = remote.providerTxId ?? providerTxId;
+      effectivePayload = remote.raw;
     }
 
-    const parsedGross = Number(grossAmountRaw);
+    const parsedGross = Number(effectiveGrossAmountRaw);
     if (!Number.isFinite(parsedGross) || Math.round(parsedGross) !== tx.amount_idr) {
       return NextResponse.json(
         { error: "Gross amount mismatch" },
@@ -131,24 +158,27 @@ export async function POST(request: Request) {
       );
     }
 
-    const eventKey = `midtrans:${orderId}:${transactionStatus}:${statusCode}:${fraudStatus ?? ""}`;
+    const eventKey = `midtrans:${orderId}:${effectiveTransactionStatus}:${effectiveStatusCode}:${effectiveFraudStatus ?? ""}`;
     const { error: eventErr } = await admin.from("webhook_events").insert({
       provider: "midtrans",
       event_key: eventKey,
       order_id: orderId,
-      payload: payload as Record<string, unknown>,
+      payload: effectivePayload,
     });
 
     if (eventErr) {
       if (eventErr.code === "23505") {
-        return NextResponse.json({ ok: true, duplicate: true });
+        return NextResponse.json({ ok: true, duplicate: true, verifiedVia });
       }
       return NextResponse.json({ error: eventErr.message }, { status: 500 });
     }
 
-    const mappedStatus = mapMidtransStatus(transactionStatus, fraudStatus);
+    const mappedStatus = mapMidtransStatus(
+      effectiveTransactionStatus,
+      effectiveFraudStatus
+    );
     if (!mappedStatus || mappedStatus === "pending") {
-      return NextResponse.json({ ok: true, status: tx.status });
+      return NextResponse.json({ ok: true, status: tx.status, verifiedVia });
     }
 
     if (tx.status !== "pending") {
@@ -156,15 +186,16 @@ export async function POST(request: Request) {
         ok: true,
         status: tx.status,
         ignored: true,
+        verifiedVia,
       });
     }
 
     const updatePayload: Record<string, unknown> = {
       status: mappedStatus,
-      raw_webhook: payload as Record<string, unknown>,
+      raw_webhook: effectivePayload,
     };
-    if (providerTxId) {
-      updatePayload.provider_tx_id = providerTxId;
+    if (effectiveProviderTxId) {
+      updatePayload.provider_tx_id = effectiveProviderTxId;
     }
     if (mappedStatus === "paid") {
       updatePayload.paid_at = new Date().toISOString();
@@ -180,7 +211,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: updateErr.message }, { status: 500 });
     }
 
-    return NextResponse.json({ ok: true, status: mappedStatus });
+    return NextResponse.json({ ok: true, status: mappedStatus, verifiedVia });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Webhook processing failed" },
