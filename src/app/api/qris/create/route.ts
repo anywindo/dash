@@ -4,7 +4,7 @@ import { decryptServerKey } from "@/lib/crypto";
 import { resolveEffectiveMaintenance } from "@/lib/deviceSchedule";
 import { chargeMidtransQris, generateOrderId } from "@/lib/midtrans";
 import { resolveQrisChargeAmount } from "@/lib/pricing";
-import { checkRateLimit } from "@/lib/rateLimit";
+import { checkRateLimit, checkSharedRateLimit } from "@/lib/rateLimit";
 import { evaluateVoucher, normalizeVoucherCode } from "@/lib/vouchers";
 import type {
   TenantPaymentConfig,
@@ -145,6 +145,24 @@ export async function POST(request: Request) {
       typeof body.voucherCode === "string" &&
       body.voucherCode.trim()
     ) {
+      const [deviceRate, tenantRate] = await Promise.all([
+        checkSharedRateLimit(`voucher:device:${auth.device.id}`, 10, 60_000),
+        checkSharedRateLimit(`voucher:tenant:${auth.tenant.id}`, 60, 60_000),
+      ]);
+      const voucherRate = !deviceRate.allowed ? deviceRate : tenantRate;
+      if (!voucherRate.allowed) {
+        return NextResponse.json(
+          {
+            error: "Terlalu banyak percobaan kode voucher, coba lagi sebentar.",
+            code: "RATE_LIMITED",
+          },
+          {
+            status: 429,
+            headers: { "Retry-After": String(voucherRate.retryAfterSeconds) },
+          }
+        );
+      }
+
       const normalizedCode = normalizeVoucherCode(body.voucherCode);
       const { data: voucher } = await auth.admin
         .from("vouchers")
@@ -176,6 +194,27 @@ export async function POST(request: Request) {
             code: "VOUCHER_IS_FREE",
           },
           { status: 400 }
+        );
+      }
+
+      // Usage is counted when the payment is paid, so unpaid QRs must still reserve quota
+      const { count: pendingWithVoucher, error: pendingErr } = await auth.admin
+        .from("transactions")
+        .select("id", { count: "exact", head: true })
+        .eq("voucher_id", voucher.id)
+        .eq("status", "pending")
+        .gt("expires_at", new Date().toISOString());
+      if (pendingErr) {
+        return NextResponse.json({ error: pendingErr.message }, { status: 500 });
+      }
+      if (voucher.used_count + (pendingWithVoucher ?? 0) >= voucher.max_uses) {
+        return NextResponse.json(
+          {
+            error:
+              "Kuota voucher sedang dipakai transaksi lain yang belum selesai, coba lagi sebentar.",
+            code: "VOUCHER_RESERVED",
+          },
+          { status: 409 }
         );
       }
 
@@ -212,6 +251,7 @@ export async function POST(request: Request) {
         qr_string: charge.qrString,
         status: "pending",
         expires_at: charge.expiresAt,
+        ...(appliedVoucher ? { voucher_id: appliedVoucher.id } : {}),
       })
       .select("*")
       .single<Transaction>();
@@ -221,14 +261,6 @@ export async function POST(request: Request) {
         { error: txErr?.message || "Gagal menyimpan transaksi QRIS" },
         { status: 500 }
       );
-    }
-
-    if (appliedVoucher) {
-      await auth.admin
-        .from("vouchers")
-        .update({ used_count: appliedVoucher.used_count + 1 })
-        .eq("id", appliedVoucher.id)
-        .eq("used_count", appliedVoucher.used_count);
     }
 
     return NextResponse.json(

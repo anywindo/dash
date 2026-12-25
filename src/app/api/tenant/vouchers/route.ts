@@ -56,11 +56,11 @@ export async function POST(request: Request) {
 
     const code =
       typeof body.code === "string" ? normalizeVoucherCode(body.code) : "";
-    if (!/^[A-Z0-9_-]{3,32}$/.test(code)) {
+    if (!/^[A-Z0-9_-]{6,32}$/.test(code)) {
       return NextResponse.json(
         {
           error:
-            "Kode voucher harus 3–32 karakter (huruf, angka, '-' atau '_')",
+            "Kode voucher harus 6–32 karakter (huruf, angka, '-' atau '_'). Gunakan kode acak agar sulit ditebak.",
         },
         { status: 400 }
       );

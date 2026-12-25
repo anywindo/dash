@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { authenticateKioskUser } from "@/lib/apiAuth";
+import { authenticateKioskUser, hasExplicitTenant } from "@/lib/apiAuth";
 import type { KioskDevice } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -23,19 +23,33 @@ export async function POST(request: Request) {
       );
     }
 
-    const auth = await authenticateKioskUser(request, body.tenantId);
-    if (!auth.ok) {
+    const userAuth = await authenticateKioskUser(request, body.tenantId);
+    if (!userAuth.ok) {
       return NextResponse.json(
-        { error: auth.error, code: auth.code },
-        { status: auth.status }
+        { error: userAuth.error, code: userAuth.code },
+        { status: userAuth.status }
       );
     }
 
-    const { data: existing } = await auth.admin
+    const { data: existing } = await userAuth.admin
       .from("kiosk_devices")
       .select("*")
       .eq("device_id", deviceId)
       .maybeSingle<KioskDevice>();
+
+    let auth = userAuth;
+    if (
+      existing &&
+      existing.tenant_id !== auth.tenant.id &&
+      !hasExplicitTenant(request, body.tenantId)
+    ) {
+      const deviceMembership = auth.memberships.find(
+        (m) => m.tenant.id === existing.tenant_id
+      );
+      if (deviceMembership) {
+        auth = { ...auth, tenant: deviceMembership.tenant, role: deviceMembership.role };
+      }
+    }
 
     if (existing && existing.tenant_id !== auth.tenant.id) {
       return NextResponse.json(

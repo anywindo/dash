@@ -16,9 +16,11 @@ import { Check, ChevronDown, Copy, Shuffle, TicketPercent, Trash2 } from "lucide
 
 function randomCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  // 32 divides 256 evenly, so byte % 32 has no modulo bias
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
   let out = "IB-";
-  for (let i = 0; i < 6; i += 1) {
-    out += chars[Math.floor(Math.random() * chars.length)];
+  for (const byte of bytes) {
+    out += chars[byte % chars.length];
   }
   return out;
 }

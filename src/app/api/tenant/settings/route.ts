@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { validatePublicWebhookUrl } from "@/lib/safeWebhookUrl";
 import type { Tenant } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -104,11 +105,11 @@ export async function PATCH(request: Request) {
         typeof body.alertWebhookUrl === "string"
           ? body.alertWebhookUrl.trim()
           : "";
-      if (cleanUrl && !/^https?:\/\/.+/i.test(cleanUrl)) {
-        return NextResponse.json(
-          { error: "Webhook URL alert harus diawali https:// atau http://" },
-          { status: 400 }
-        );
+      if (cleanUrl) {
+        const checked = await validatePublicWebhookUrl(cleanUrl);
+        if (!checked.ok) {
+          return NextResponse.json({ error: checked.error }, { status: 400 });
+        }
       }
       updatePayload.alert_webhook_url = cleanUrl || null;
     }

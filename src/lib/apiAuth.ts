@@ -4,12 +4,18 @@ import type { KioskDevice, Tenant, TenantRole } from "@/types/database";
 
 type AdminClient = ReturnType<typeof createSupabaseAdminClient>;
 
+export interface KioskMembership {
+  role: TenantRole;
+  tenant: Tenant;
+}
+
 export type KioskUserAuthResult =
   | {
       ok: true;
       user: User;
       tenant: Tenant;
       role: TenantRole;
+      memberships: KioskMembership[];
       admin: AdminClient;
     }
   | {
@@ -25,6 +31,7 @@ export type KioskDeviceAuthResult =
       user: User;
       tenant: Tenant;
       role: TenantRole;
+      memberships: KioskMembership[];
       device: KioskDevice;
       admin: AdminClient;
     }
@@ -72,8 +79,9 @@ export async function authenticateKioskUser(
 
   const { data: memberships, error: memberError } = await admin
     .from("tenant_members")
-    .select("role, tenant:tenants(*)")
-    .eq("user_id", user.id);
+    .select("role, created_at, tenant:tenants(*)")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: true });
 
   if (memberError) {
     return {
@@ -88,9 +96,11 @@ export async function authenticateKioskUser(
     tenant: Tenant | null;
   }>;
 
-  const validRows = rows.filter((r): r is { role: TenantRole; tenant: Tenant } =>
-    Boolean(r.tenant)
-  );
+  // Deterministic default when the kiosk doesn't name a tenant: owned tenants first, then oldest membership
+  const validRows: KioskMembership[] = rows
+    .filter((r): r is KioskMembership => Boolean(r.tenant))
+    .map((r) => ({ role: r.role, tenant: r.tenant }))
+    .sort((a, b) => Number(b.role === "owner") - Number(a.role === "owner"));
 
   if (validRows.length === 0) {
     return {
@@ -122,8 +132,18 @@ export async function authenticateKioskUser(
     user,
     tenant: matched.tenant,
     role: matched.role,
+    memberships: validRows,
     admin,
   };
+}
+
+export function hasExplicitTenant(
+  req: Request,
+  requestedTenantId?: string | null
+): boolean {
+  return Boolean(
+    requestedTenantId?.trim() || req.headers.get("x-tenant-id")?.trim()
+  );
 }
 
 export async function authenticateKioskDevice(
@@ -169,7 +189,17 @@ export async function authenticateKioskDevice(
     };
   }
 
-  if (device.tenant_id !== userAuth.tenant.id) {
+  let auth = userAuth;
+  if (device.tenant_id !== auth.tenant.id && !hasExplicitTenant(req, requestedTenantId)) {
+    const deviceMembership = auth.memberships.find(
+      (m) => m.tenant.id === device.tenant_id
+    );
+    if (deviceMembership) {
+      auth = { ...auth, tenant: deviceMembership.tenant, role: deviceMembership.role };
+    }
+  }
+
+  if (device.tenant_id !== auth.tenant.id) {
     return {
       ok: false,
       status: 403,
@@ -183,7 +213,7 @@ export async function authenticateKioskDevice(
     device.license_expires_at &&
     new Date(device.license_expires_at).getTime() <= Date.now()
   ) {
-    await userAuth.admin
+    await auth.admin
       .from("kiosk_devices")
       .update({ license_status: "expired" })
       .eq("id", device.id);
@@ -191,7 +221,7 @@ export async function authenticateKioskDevice(
   }
 
   return {
-    ...userAuth,
+    ...auth,
     device,
   };
 }

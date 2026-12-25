@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { authenticateKioskUser } from "@/lib/apiAuth";
+import { authenticateKioskUser, hasExplicitTenant } from "@/lib/apiAuth";
 import { decryptServerKey } from "@/lib/crypto";
 import {
   fetchMidtransTransactionStatus,
@@ -32,10 +32,14 @@ export async function GET(request: Request) {
       );
     }
 
+    const allowedTenantIds = hasExplicitTenant(request, tenantId)
+      ? [auth.tenant.id]
+      : auth.memberships.map((m) => m.tenant.id);
+
     let query = auth.admin
       .from("transactions")
       .select("*")
-      .eq("tenant_id", auth.tenant.id);
+      .in("tenant_id", allowedTenantIds);
 
     if (transactionId) {
       query = query.eq("id", transactionId);

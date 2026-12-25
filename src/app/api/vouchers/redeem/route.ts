@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { authenticateKioskDevice } from "@/lib/apiAuth";
-import { checkRateLimit } from "@/lib/rateLimit";
+import { checkSharedRateLimit } from "@/lib/rateLimit";
 import { evaluateVoucher, normalizeVoucherCode } from "@/lib/vouchers";
 import type { Voucher } from "@/types/database";
 
@@ -28,7 +28,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const rate = checkRateLimit(`voucher:redeem:${auth.device.id}`, 30, 60_000);
+    const [deviceRate, tenantRate] = await Promise.all([
+      checkSharedRateLimit(`voucher:device:${auth.device.id}`, 10, 60_000),
+      checkSharedRateLimit(`voucher:tenant:${auth.tenant.id}`, 60, 60_000),
+    ]);
+    const rate = !deviceRate.allowed ? deviceRate : tenantRate;
     if (!rate.allowed) {
       return NextResponse.json(
         {
@@ -78,6 +82,26 @@ export async function POST(request: Request) {
 
     if (!evaluation.ok) {
       return NextResponse.json({ error: evaluation.error }, { status: 400 });
+    }
+
+    const { count: pendingWithVoucher, error: pendingErr } = await auth.admin
+      .from("transactions")
+      .select("id", { count: "exact", head: true })
+      .eq("voucher_id", voucher.id)
+      .eq("status", "pending")
+      .gt("expires_at", new Date().toISOString());
+    if (pendingErr) {
+      return NextResponse.json({ error: pendingErr.message }, { status: 500 });
+    }
+    if (voucher.used_count + (pendingWithVoucher ?? 0) >= voucher.max_uses) {
+      return NextResponse.json(
+        {
+          error:
+            "Kuota voucher sedang dipakai transaksi lain yang belum selesai, coba lagi sebentar.",
+          code: "VOUCHER_RESERVED",
+        },
+        { status: 409 }
+      );
     }
 
     const dryRun = Boolean(body.dryRun);

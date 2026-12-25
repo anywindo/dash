@@ -231,6 +231,7 @@ export interface Transaction {
   paid_at: string | null;
   expires_at: string;
   raw_webhook: Record<string, unknown> | null;
+  voucher_id?: string | null;
   created_at: string;
   updated_at: string;
 }

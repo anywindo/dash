@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { sendAlertWebhook } from "@/lib/alerts";
+import { validatePublicWebhookUrl } from "@/lib/safeWebhookUrl";
 
 export const runtime = "nodejs";
 export const preferredRegion = "sin1";
@@ -31,11 +32,15 @@ export async function POST(request: Request) {
       ctx.tenant.alert_telegram_chat_id ||
       null;
 
-    if (!webhookUrl || !/^https?:\/\/.+/i.test(webhookUrl)) {
+    if (!webhookUrl) {
       return NextResponse.json(
         { error: "Masukkan Webhook URL alert yang valid (https://...)" },
         { status: 400 }
       );
+    }
+    const checked = await validatePublicWebhookUrl(webhookUrl);
+    if (!checked.ok) {
+      return NextResponse.json({ error: checked.error }, { status: 400 });
     }
 
     const result = await sendAlertWebhook({

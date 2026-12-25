@@ -55,3 +55,37 @@ export function checkRateLimit(
     retryAfterSeconds: 0,
   };
 }
+
+/**
+ * Rate limit backed by Postgres so the count is shared across serverless instances.
+ * Falls back to the per-instance limiter if the database call fails.
+ */
+export async function checkSharedRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number
+): Promise<RateLimitResult> {
+  const windowSeconds = Math.max(1, Math.round(windowMs / 1000));
+  try {
+    // Lazy import keeps this module loadable by the plain-Node test runner
+    const { createSupabaseAdminClient } = await import("@/lib/supabase/admin");
+    const admin = createSupabaseAdminClient();
+    const { data, error } = await admin.rpc("consume_rate_limit", {
+      p_key: key,
+      p_limit: limit,
+      p_window_seconds: windowSeconds,
+    });
+    const row = Array.isArray(data) ? data[0] : data;
+    if (error || !row) {
+      return checkRateLimit(key, limit, windowMs);
+    }
+    const hits = Number(row.hits) || 0;
+    return {
+      allowed: Boolean(row.allowed),
+      remaining: Math.max(0, limit - hits),
+      retryAfterSeconds: row.allowed ? 0 : Number(row.retry_after_seconds) || windowSeconds,
+    };
+  } catch {
+    return checkRateLimit(key, limit, windowMs);
+  }
+}

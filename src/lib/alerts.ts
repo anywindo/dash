@@ -109,8 +109,15 @@ export async function sendAlertWebhook(params: {
   deviceName?: string;
 }): Promise<{ ok: boolean; status: number; error?: string }> {
   try {
+    // Lazy import keeps this module loadable by the plain-Node test runner
+    const { validatePublicWebhookUrl } = await import("@/lib/safeWebhookUrl");
+    const checked = await validatePublicWebhookUrl(params.webhookUrl);
+    if (!checked.ok) {
+      return { ok: false, status: 400, error: checked.error };
+    }
+
     const body = buildAlertWebhookPayload(params);
-    const response = await fetch(params.webhookUrl, {
+    const response = await fetch(checked.url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -118,7 +125,17 @@ export async function sendAlertWebhook(params: {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(5000),
       cache: "no-store",
+      // A redirect could point at an internal address that skipped validation
+      redirect: "manual",
     });
+
+    if (response.status >= 300 && response.status < 400) {
+      return {
+        ok: false,
+        status: response.status,
+        error: "Webhook mengalihkan (redirect) permintaan, gunakan URL tujuan akhir",
+      };
+    }
 
     if (!response.ok) {
       return {

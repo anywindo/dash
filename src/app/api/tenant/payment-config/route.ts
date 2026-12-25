@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDashboardContext, verifyAccountPassword } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { encryptServerKey } from "@/lib/crypto";
+import { decryptServerKey, encryptServerKey } from "@/lib/crypto";
 import { validateMidtransServerKey } from "@/lib/midtrans";
 import type { PaymentEnvironment, TenantPaymentConfig } from "@/types/database";
 
@@ -86,6 +86,42 @@ export async function POST(request: Request) {
         },
         { status: 400 }
       );
+    }
+
+    if (rawServerKey && existing) {
+      let keyChanged = true;
+      try {
+        keyChanged =
+          decryptServerKey(existing.server_key_encrypted, existing.server_key_iv) !==
+          rawServerKey;
+      } catch {
+        keyChanged = true;
+      }
+
+      // Webhooks and status checks for in-flight QRIS charges are verified with the current key
+      if (keyChanged) {
+        const { count: pendingCount, error: pendingErr } = await admin
+          .from("transactions")
+          .select("id", { count: "exact", head: true })
+          .eq("tenant_id", ctx.tenant.id)
+          .eq("status", "pending")
+          .gt("expires_at", new Date().toISOString());
+        if (pendingErr) {
+          return NextResponse.json(
+            { error: "Gagal memeriksa transaksi yang sedang berjalan" },
+            { status: 500 }
+          );
+        }
+        if ((pendingCount ?? 0) > 0) {
+          return NextResponse.json(
+            {
+              error: `Masih ada ${pendingCount} transaksi QRIS yang menunggu pembayaran. Tunggu hingga selesai atau kedaluwarsa sebelum mengganti Server Key.`,
+              code: "PENDING_TRANSACTIONS",
+            },
+            { status: 409 }
+          );
+        }
+      }
     }
 
     const secretFields = rawServerKey
