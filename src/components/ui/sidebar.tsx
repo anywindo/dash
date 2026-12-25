@@ -59,17 +59,17 @@ export function SidebarGroup({
   return (
     <div
       className={cn(
-        "border-b border-border px-4 py-4 last:border-b-0",
+        "border-b border-border/60 px-3 py-3 last:border-b-0",
         className
       )}
       {...props}
     >
       {title && (
-        <h2 className="mb-2.5 px-1.5 text-[11px] font-bold uppercase tracking-[0.05em] text-muted-foreground">
+        <h2 className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/80">
           {title}
         </h2>
       )}
-      <div className="flex flex-col gap-1.5">{children}</div>
+      <div className="flex flex-col gap-0.5">{children}</div>
     </div>
   );
 }
@@ -92,10 +92,10 @@ export function SidebarItem({
   onClick?: () => void;
 }) {
   const classes = cn(
-    "flex min-h-[42px] w-full flex-col justify-center gap-1 rounded-[12px] px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+    "flex min-h-[36px] w-full flex-col justify-center gap-1 rounded-[10px] px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
     active
       ? "ui-sidebar-item-active bg-[var(--accent-bg)]"
-      : "hover:bg-secondary",
+      : "hover:bg-secondary/80",
     className
   );
 
@@ -103,8 +103,8 @@ export function SidebarItem({
     <>
       <span
         className={cn(
-          "flex items-center gap-3 text-[15px] font-semibold",
-          active ? "text-primary" : "text-foreground"
+          "flex items-center gap-2.5 text-[13.5px]",
+          active ? "font-semibold text-primary" : "font-medium text-foreground"
         )}
       >
         {icon && <span className="hig-sidebar-icon">{icon}</span>}
