@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import type { KioskDevice } from "@/types/database";
+import type { DeviceCommand, KioskDevice } from "@/types/database";
 import { DevicesManager } from "@/components/dashboard/devices-manager";
 import {
   HigSettingsHeader,
@@ -15,12 +15,21 @@ export default async function DevicesPage() {
   if (!ctx) redirect("/login");
 
   const admin = createSupabaseAdminClient();
-  const { data: devices } = await admin
-    .from("kiosk_devices")
-    .select("*")
-    .eq("tenant_id", ctx.tenant.id)
-    .order("created_at", { ascending: false })
-    .returns<KioskDevice[]>();
+  const [devicesRes, commandsRes] = await Promise.all([
+    admin
+      .from("kiosk_devices")
+      .select("*")
+      .eq("tenant_id", ctx.tenant.id)
+      .order("created_at", { ascending: false })
+      .returns<KioskDevice[]>(),
+    admin
+      .from("device_commands")
+      .select("*")
+      .eq("tenant_id", ctx.tenant.id)
+      .order("created_at", { ascending: false })
+      .limit(50)
+      .returns<DeviceCommand[]>(),
+  ]);
 
   return (
     <HigSettingsPane>
@@ -29,7 +38,11 @@ export default async function DevicesPage() {
         subtitle="Monitor status mesin, maintenance jarak jauh, sesi gratis darurat, dan pindah kepemilikan."
       />
 
-      <DevicesManager tenantId={ctx.tenant.id} initialDevices={devices ?? []} />
+      <DevicesManager
+        tenantId={ctx.tenant.id}
+        initialDevices={devicesRes.data ?? []}
+        initialCommands={commandsRes.data ?? []}
+      />
     </HigSettingsPane>
   );
 }

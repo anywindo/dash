@@ -15,13 +15,21 @@ export default async function TransactionsPage() {
   if (!ctx) redirect("/login");
 
   const admin = createSupabaseAdminClient();
+
+  await admin
+    .from("transactions")
+    .update({ status: "expired" })
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("status", "pending")
+    .lte("expires_at", new Date().toISOString());
+
   const [txRes, devicesRes] = await Promise.all([
     admin
       .from("transactions")
       .select("*")
       .eq("tenant_id", ctx.tenant.id)
       .order("created_at", { ascending: false })
-      .limit(200)
+      .limit(1000)
       .returns<Transaction[]>(),
     admin
       .from("kiosk_devices")
@@ -46,6 +54,7 @@ export default async function TransactionsPage() {
         tenantId={ctx.tenant.id}
         initialTransactions={txRes.data ?? []}
         deviceNameById={deviceNameById}
+        devices={devicesRes.data ?? []}
       />
     </HigSettingsPane>
   );

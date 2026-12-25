@@ -23,6 +23,7 @@ export interface Tenant {
   slug: string;
   merchant_name: string;
   default_price_idr: number;
+  reprint_price_idr?: number | null;
   qris_expiry_seconds: number;
   created_at: string;
   updated_at: string;

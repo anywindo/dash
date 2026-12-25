@@ -5,6 +5,7 @@ import {
   fetchMidtransTransactionStatus,
   mapMidtransStatus,
 } from "@/lib/midtrans";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import type { TenantPaymentConfig, Transaction } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -22,6 +23,21 @@ interface MidtransWebhookPayload {
 
 export async function POST(request: Request) {
   try {
+    const ipLimit = checkRateLimit(
+      `webhook:ip:${getClientIp(request)}`,
+      120,
+      60_000
+    );
+    if (!ipLimit.allowed) {
+      return NextResponse.json(
+        { error: "Too many webhook requests" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(ipLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
     const payload = (await request.json().catch(() => null)) as
       | MidtransWebhookPayload
       | null;
@@ -128,6 +144,30 @@ export async function POST(request: Request) {
     let verifiedVia: "signature" | "status_api" = "signature";
 
     if (!validSignature) {
+      if (tx.status !== "pending") {
+        return NextResponse.json(
+          { error: "Invalid Midtrans signature" },
+          { status: 401 }
+        );
+      }
+
+      const fallbackLimit = checkRateLimit(
+        `webhook:fallback:${orderId}`,
+        3,
+        60_000
+      );
+      if (!fallbackLimit.allowed) {
+        return NextResponse.json(
+          { error: "Too many unverified webhook status checks" },
+          {
+            status: 429,
+            headers: {
+              "Retry-After": String(fallbackLimit.retryAfterSeconds),
+            },
+          }
+        );
+      }
+
       const remote = await fetchMidtransTransactionStatus({
         serverKey,
         environment: paymentConfig.environment,

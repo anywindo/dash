@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isDeviceOnline } from "@/lib/utils";
-import type { CommandType, KioskDevice } from "@/types/database";
+import type { CommandType, DeviceCommand, KioskDevice } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { HigSettingsRow, HigSwitch } from "@/components/ui/hig-settings";
+import { HigSettingsRow, HigSettingsSection, HigSwitch } from "@/components/ui/hig-settings";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -34,14 +34,33 @@ type ConfirmAction =
   | { type: "unbind"; device: KioskDevice }
   | null;
 
+const COMMAND_TTL_MS = 10 * 60 * 1000;
+
+function formatCommandLabel(commandType: CommandType): string {
+  return commandType === "grant_free_session" ? "1 Sesi Gratis" : "Force Logout";
+}
+
+function formatWibTime(iso: string | null): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleTimeString("id-ID", {
+    timeZone: "Asia/Jakarta",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function DevicesManager({
   tenantId,
   initialDevices,
+  initialCommands = [],
 }: {
   tenantId: string;
   initialDevices: KioskDevice[];
+  initialCommands?: DeviceCommand[];
 }) {
   const [devices, setDevices] = useState<KioskDevice[]>(initialDevices);
+  const [commands, setCommands] = useState<DeviceCommand[]>(initialCommands);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err";
@@ -52,6 +71,13 @@ export function DevicesManager({
   const [editName, setEditName] = useState("");
   const [editPaperCapacity, setEditPaperCapacity] = useState("0");
   const [editMaintMsg, setEditMaintMsg] = useState("");
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const supabase = createBrowserSupabaseClient();
@@ -79,6 +105,30 @@ export function DevicesManager({
           } else if (payload.eventType === "DELETE") {
             const removed = payload.old as { id: string };
             setDevices((prev) => prev.filter((d) => d.id !== removed.id));
+          }
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "device_commands",
+          filter: `tenant_id=eq.${tenantId}`,
+        },
+        (payload) => {
+          if (payload.eventType === "INSERT") {
+            const added = payload.new as DeviceCommand;
+            setCommands((prev) =>
+              prev.some((c) => c.id === added.id)
+                ? prev
+                : [added, ...prev].slice(0, 50)
+            );
+          } else if (payload.eventType === "UPDATE") {
+            const updated = payload.new as DeviceCommand;
+            setCommands((prev) =>
+              prev.map((c) => (c.id === updated.id ? updated : c))
+            );
           }
         }
       )
@@ -132,9 +182,20 @@ export function DevicesManager({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ commandType }),
       });
-      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      const json = (await res.json().catch(() => ({}))) as {
+        command?: DeviceCommand;
+        error?: string;
+      };
       if (!res.ok) {
         throw new Error(json.error || "Gagal mengirim perintah");
+      }
+      if (json.command) {
+        const created = json.command;
+        setCommands((prev) =>
+          prev.some((c) => c.id === created.id)
+            ? prev
+            : [created, ...prev].slice(0, 50)
+        );
       }
       setFeedback({
         type: "ok",
@@ -209,11 +270,27 @@ export function DevicesManager({
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {devices.map((device) => {
-            const online = isDeviceOnline(device.last_seen_at);
+            const online = isDeviceOnline(device.last_seen_at, 120_000, nowMs);
             const remainingPaper =
               device.paper_capacity > 0
                 ? Math.max(0, device.paper_capacity - device.print_count)
                 : null;
+            const deviceCommands = commands.filter(
+              (c) => c.device_id === device.id
+            );
+            const latestCommand = deviceCommands[0] ?? null;
+            const pendingFreeSession = deviceCommands.some(
+              (c) =>
+                c.command_type === "grant_free_session" &&
+                c.status === "pending" &&
+                nowMs - new Date(c.created_at).getTime() < COMMAND_TTL_MS
+            );
+            const pendingForceLogout = deviceCommands.some(
+              (c) =>
+                c.command_type === "force_logout" &&
+                c.status === "pending" &&
+                nowMs - new Date(c.created_at).getTime() < COMMAND_TTL_MS
+            );
 
             return (
               <div key={device.id} className="hig-group flex flex-col">
@@ -317,6 +394,45 @@ export function DevicesManager({
                   </HigSettingsRow>
 
                   <HigSettingsRow
+                    label="Masa Berlaku Lisensi"
+                    description={
+                      device.license_expires_at
+                        ? new Date(device.license_expires_at).toLocaleDateString(
+                            "id-ID",
+                            {
+                              timeZone: "Asia/Jakarta",
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                            }
+                          )
+                        : "Tanpa batas waktu"
+                    }
+                  >
+                    {device.license_expires_at && (() => {
+                      const daysLeft = Math.ceil(
+                        (new Date(device.license_expires_at).getTime() - nowMs) /
+                          86_400_000
+                      );
+                      return (
+                        <span
+                          className={`text-xs font-semibold tabular-nums ${
+                            daysLeft <= 0
+                              ? "text-destructive"
+                              : daysLeft <= 7
+                                ? "text-[hsl(var(--warn-fg))]"
+                                : "text-muted-foreground"
+                          }`}
+                        >
+                          {daysLeft <= 0
+                            ? "Kedaluwarsa"
+                            : `${daysLeft} hari lagi`}
+                        </span>
+                      );
+                    })()}
+                  </HigSettingsRow>
+
+                  <HigSettingsRow
                     icon={<Wrench className="h-4 w-4" />}
                     label="Mode Maintenance"
                     description="Kunci layar kiosk sementara"
@@ -343,13 +459,13 @@ export function DevicesManager({
                     type="button"
                     variant="default"
                     size="sm"
-                    disabled={busyId === device.id}
+                    disabled={busyId === device.id || pendingFreeSession}
                     onClick={() =>
                       setConfirmAction({ type: "grant_free_session", device })
                     }
                   >
                     <Gift className="h-4 w-4" />
-                    1 Sesi Gratis
+                    {pendingFreeSession ? "Menunggu Kiosk..." : "1 Sesi Gratis"}
                   </Button>
 
                   <div className="flex items-center gap-2">
@@ -357,13 +473,13 @@ export function DevicesManager({
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={busyId === device.id}
+                      disabled={busyId === device.id || pendingForceLogout}
                       onClick={() =>
                         setConfirmAction({ type: "force_logout", device })
                       }
                     >
                       <LogOut className="h-4 w-4" />
-                      Force Logout
+                      {pendingForceLogout ? "Menunggu..." : "Force Logout"}
                     </Button>
                     <Button
                       type="button"
@@ -380,18 +496,77 @@ export function DevicesManager({
                   </div>
                 </div>
 
-                <div className="border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
-                  Terakhir aktif:{" "}
-                  {device.last_seen_at
-                    ? new Date(device.last_seen_at).toLocaleString("id-ID", {
-                        timeZone: "Asia/Jakarta",
-                      })
-                    : "Belum pernah heartbeat"}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
+                  <span>
+                    Terakhir aktif:{" "}
+                    {device.last_seen_at
+                      ? new Date(device.last_seen_at).toLocaleString("id-ID", {
+                          timeZone: "Asia/Jakarta",
+                        })
+                      : "Belum pernah heartbeat"}
+                  </span>
+                  {latestCommand && (
+                    <span
+                      className={
+                        latestCommand.status === "acknowledged"
+                          ? "font-semibold text-[hsl(var(--ok-fg))]"
+                          : latestCommand.status === "pending"
+                            ? "font-semibold text-[hsl(var(--warn-fg))]"
+                            : "text-muted-foreground"
+                      }
+                    >
+                      {latestCommand.status === "pending" &&
+                        `Perintah ${formatCommandLabel(latestCommand.command_type)} menunggu kiosk...`}
+                      {latestCommand.status === "acknowledged" &&
+                        `Perintah ${formatCommandLabel(latestCommand.command_type)} diterima kiosk (${formatWibTime(latestCommand.acknowledged_at ?? latestCommand.created_at)} WIB)`}
+                      {latestCommand.status === "expired" &&
+                        `Perintah ${formatCommandLabel(latestCommand.command_type)} kedaluwarsa`}
+                    </span>
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
+      )}
+
+      {commands.length > 0 && (
+        <HigSettingsSection title="Riwayat Perintah Kiosk">
+          {commands.slice(0, 20).map((cmd) => {
+            const devName =
+              devices.find((d) => d.id === cmd.device_id)?.device_name ??
+              "Kiosk";
+            return (
+              <HigSettingsRow
+                key={cmd.id}
+                label={`${formatCommandLabel(cmd.command_type)} · ${devName}`}
+                description={new Date(cmd.created_at).toLocaleString("id-ID", {
+                  timeZone: "Asia/Jakarta",
+                  day: "2-digit",
+                  month: "short",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              >
+                <span
+                  className={`text-xs font-semibold ${
+                    cmd.status === "acknowledged"
+                      ? "text-[hsl(var(--ok-fg))]"
+                      : cmd.status === "pending"
+                        ? "text-[hsl(var(--warn-fg))]"
+                        : "text-muted-foreground"
+                  }`}
+                >
+                  {cmd.status === "acknowledged"
+                    ? `Diterima (${formatWibTime(cmd.acknowledged_at ?? cmd.created_at)} WIB)`
+                    : cmd.status === "pending"
+                      ? "Menunggu kiosk"
+                      : "Kedaluwarsa"}
+                </span>
+              </HigSettingsRow>
+            );
+          })}
+        </HigSettingsSection>
       )}
 
       <Dialog

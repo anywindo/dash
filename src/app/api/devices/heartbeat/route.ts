@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
 import { authenticateKioskDevice } from "@/lib/apiAuth";
+import {
+  getStaleCommandCutoffIso,
+  resolveHeartbeatPaperCapacity,
+  resolveHeartbeatPrintCount,
+  wasEditedSinceLastHeartbeat,
+} from "@/lib/deviceSync";
 import type { DeviceCommand } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -28,6 +34,11 @@ export async function POST(request: Request) {
       );
     }
 
+    const editedSinceLastHeartbeat = wasEditedSinceLastHeartbeat(
+      auth.device.last_seen_at,
+      auth.device.updated_at
+    );
+
     const updates: Record<string, unknown> = {
       last_seen_at: new Date().toISOString(),
     };
@@ -38,20 +49,28 @@ export async function POST(request: Request) {
     if (typeof body.printerStatus === "string" && body.printerStatus.trim()) {
       updates.printer_status = body.printerStatus.trim().slice(0, 40);
     }
-    if (
-      typeof body.printCount === "number" &&
-      Number.isInteger(body.printCount) &&
-      body.printCount >= 0
-    ) {
-      updates.print_count = body.printCount;
+
+    const nextPrintCount = resolveHeartbeatPrintCount({
+      currentPrintCount: auth.device.print_count,
+      incomingPrintCount: body.printCount,
+      editedSinceLastHeartbeat,
+    });
+    if (nextPrintCount !== undefined) {
+      updates.print_count = nextPrintCount;
     }
-    if (
-      typeof body.paperCapacity === "number" &&
-      Number.isInteger(body.paperCapacity) &&
-      body.paperCapacity >= 0
-    ) {
-      updates.paper_capacity = body.paperCapacity;
+
+    const nextPaperCapacity = resolveHeartbeatPaperCapacity({
+      currentPaperCapacity: auth.device.paper_capacity,
+      incomingPaperCapacity: body.paperCapacity,
+      editedSinceLastHeartbeat,
+    });
+    if (nextPaperCapacity !== undefined) {
+      updates.paper_capacity = nextPaperCapacity;
     }
+
+    const effectivePrintCount = nextPrintCount ?? auth.device.print_count;
+    const effectivePaperCapacity =
+      nextPaperCapacity ?? auth.device.paper_capacity;
 
     const { error: updateErr } = await auth.admin
       .from("kiosk_devices")
@@ -64,6 +83,14 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
+
+    const staleCutoffIso = getStaleCommandCutoffIso();
+    await auth.admin
+      .from("device_commands")
+      .update({ status: "expired" })
+      .eq("device_id", auth.device.id)
+      .eq("status", "pending")
+      .lt("created_at", staleCutoffIso);
 
     const { data: pendingCommands } = await auth.admin
       .from("device_commands")
@@ -81,7 +108,10 @@ export async function POST(request: Request) {
       maintenanceMode: auth.device.maintenance_mode,
       maintenanceMessage: auth.device.maintenance_message,
       defaultPriceIdr: auth.tenant.default_price_idr,
+      reprintPriceIdr: auth.tenant.reprint_price_idr ?? null,
       merchantName: auth.tenant.merchant_name,
+      printCount: effectivePrintCount,
+      paperCapacity: effectivePaperCapacity,
       pendingCommands: pendingCommands ?? [],
     });
   } catch (err) {

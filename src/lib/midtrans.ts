@@ -219,3 +219,94 @@ export async function fetchMidtransTransactionStatus(params: {
     return null;
   }
 }
+
+export function validateMidtransServerKey(
+  serverKey: string,
+  environment: PaymentEnvironment
+): string | null {
+  const trimmed = serverKey.trim();
+  if (!trimmed || trimmed.length < 12 || /\s/.test(trimmed)) {
+    return "Format Server Key Midtrans tidak valid";
+  }
+  if (trimmed.includes("-client-")) {
+    return "Masukkan Server Key Midtrans, bukan Client Key";
+  }
+  if (environment === "sandbox" && !trimmed.startsWith("SB-Mid-server-")) {
+    return "Server Key Sandbox harus diawali dengan SB-Mid-server-";
+  }
+  if (environment === "production" && !trimmed.startsWith("Mid-server-")) {
+    return "Server Key Production harus diawali dengan Mid-server-";
+  }
+  return null;
+}
+
+export async function testMidtransConnection(params: {
+  serverKey: string;
+  environment: PaymentEnvironment;
+}): Promise<{ ok: boolean; statusCode: number; message: string }> {
+  const baseUrl =
+    params.environment === "production"
+      ? "https://api.midtrans.com"
+      : "https://api.sandbox.midtrans.com";
+
+  const authHeader = Buffer.from(`${params.serverKey.trim()}:`, "utf8").toString(
+    "base64"
+  );
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/v2/ibooth-conn-test-${Date.now()}/status`,
+      {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Basic ${authHeader}`,
+        },
+        cache: "no-store",
+      }
+    );
+
+    const data = (await response.json().catch(() => null)) as {
+      status_code?: string;
+      status_message?: string;
+    } | null;
+
+    if (response.status === 401 || String(data?.status_code ?? "") === "401") {
+      return {
+        ok: false,
+        statusCode: 401,
+        message:
+          "Server Key ditolak oleh Midtrans (401 Unauthorized). Periksa kembali key dan environment.",
+      };
+    }
+
+    if (
+      response.status === 404 ||
+      String(data?.status_code ?? "") === "404" ||
+      response.ok
+    ) {
+      return {
+        ok: true,
+        statusCode: response.status,
+        message: "Koneksi Midtrans valid — Server Key diterima.",
+      };
+    }
+
+    return {
+      ok: false,
+      statusCode: response.status,
+      message:
+        data?.status_message ||
+        `Midtrans merespons dengan status ${response.status}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      statusCode: 502,
+      message:
+        err instanceof Error
+          ? `Gagal menghubungi Midtrans: ${err.message}`
+          : "Gagal menghubungi server Midtrans",
+    };
+  }
+}

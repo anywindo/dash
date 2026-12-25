@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { encryptServerKey } from "@/lib/crypto";
+import { validateMidtransServerKey } from "@/lib/midtrans";
 import type { PaymentEnvironment, TenantPaymentConfig } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -38,13 +39,14 @@ export async function POST(request: Request) {
     const { data: existing } = await admin
       .from("tenant_payment_configs")
       .select(
-        "tenant_id, server_key_encrypted, server_key_iv, server_key_hint, key_version"
+        "tenant_id, environment, server_key_encrypted, server_key_iv, server_key_hint, key_version"
       )
       .eq("tenant_id", ctx.tenant.id)
       .maybeSingle<
         Pick<
           TenantPaymentConfig,
           | "tenant_id"
+          | "environment"
           | "server_key_encrypted"
           | "server_key_iv"
           | "server_key_hint"
@@ -55,6 +57,21 @@ export async function POST(request: Request) {
     if (!rawServerKey && !existing) {
       return NextResponse.json(
         { error: "Server Key Midtrans wajib diisi untuk setup pertama" },
+        { status: 400 }
+      );
+    }
+
+    if (rawServerKey) {
+      const keyErr = validateMidtransServerKey(rawServerKey, environment);
+      if (keyErr) {
+        return NextResponse.json({ error: keyErr }, { status: 400 });
+      }
+    } else if (existing && existing.environment !== environment) {
+      return NextResponse.json(
+        {
+          error:
+            "Server Key baru wajib diisi saat mengganti environment antara Sandbox dan Production",
+        },
         { status: 400 }
       );
     }

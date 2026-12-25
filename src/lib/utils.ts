@@ -15,9 +15,10 @@ export function formatIdr(amount: number): string {
 
 export function isDeviceOnline(
   lastSeenAt: string | null,
-  thresholdMs = 120_000
+  thresholdMs = 120_000,
+  nowMs = Date.now()
 ): boolean {
   if (!lastSeenAt) return false;
-  const diff = Date.now() - new Date(lastSeenAt).getTime();
-  return diff >= 0 && diff <= thresholdMs;
+  const diff = nowMs - new Date(lastSeenAt).getTime();
+  return Number.isFinite(diff) && diff >= -30_000 && diff <= thresholdMs;
 }

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { authenticateKioskDevice } from "@/lib/apiAuth";
 import { decryptServerKey } from "@/lib/crypto";
 import { chargeMidtransQris, generateOrderId } from "@/lib/midtrans";
+import { resolveQrisChargeAmount } from "@/lib/pricing";
+import { checkRateLimit } from "@/lib/rateLimit";
 import type {
   TenantPaymentConfig,
   Transaction,
@@ -29,6 +31,24 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: auth.error, code: auth.code },
         { status: auth.status }
+      );
+    }
+
+    const deviceLimit = checkRateLimit(
+      `qris:create:${auth.device.id}`,
+      20,
+      60_000
+    );
+    if (!deviceLimit.allowed) {
+      return NextResponse.json(
+        {
+          error: "Terlalu banyak permintaan QRIS, coba lagi sebentar lagi.",
+          code: "RATE_LIMITED",
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(deviceLimit.retryAfterSeconds) },
+        }
       );
     }
 
@@ -94,21 +114,16 @@ export async function POST(request: Request) {
       transactionType = body.transactionType;
     }
 
-    let amountIdr = auth.tenant.default_price_idr;
-    if (transactionType === "reprint") {
-      const requestedAmount = Number(body.amountIdr);
-      if (
-        !Number.isInteger(requestedAmount) ||
-        requestedAmount < 1000 ||
-        requestedAmount > 100_000_000
-      ) {
-        return NextResponse.json(
-          { error: "Nominal cetak ulang tidak valid" },
-          { status: 400 }
-        );
-      }
-      amountIdr = requestedAmount;
+    const pricing = resolveQrisChargeAmount({
+      transactionType,
+      defaultPriceIdr: auth.tenant.default_price_idr,
+      tenantReprintPriceIdr: auth.tenant.reprint_price_idr,
+      requestedAmountIdr: body.amountIdr,
+    });
+    if (!pricing.ok) {
+      return NextResponse.json({ error: pricing.error }, { status: 400 });
     }
+    const amountIdr = pricing.amountIdr;
 
     const orderId = generateOrderId(auth.tenant.id);
     const isReprint = transactionType === "reprint";

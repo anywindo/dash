@@ -43,15 +43,37 @@ const NAV_ITEMS = [
   },
 ];
 
+export interface TenantOption {
+  id: string;
+  name: string;
+  role: string;
+}
+
 export function DashboardNavShell({
   merchantName,
+  activeTenantId,
+  tenants = [],
   children,
 }: {
   merchantName: string;
+  activeTenantId?: string;
+  tenants?: TenantOption[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
+
+  async function handleSwitchTenant(nextTenantId: string) {
+    if (!nextTenantId || nextTenantId === activeTenantId) return;
+    const res = await fetch("/api/tenant/switch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tenantId: nextTenantId }),
+    });
+    if (res.ok) {
+      router.refresh();
+    }
+  }
 
   async function handleLogout() {
     const supabase = createBrowserSupabaseClient();
@@ -94,9 +116,24 @@ export function DashboardNavShell({
 
           <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-3 md:px-6">
             <div className="hidden min-w-0 items-center gap-2 sm:flex">
-              <span className="truncate text-sm font-bold tracking-tight text-foreground">
-                {merchantName}
-              </span>
+              {tenants.length > 1 && activeTenantId ? (
+                <select
+                  aria-label="Pilih tenant aktif"
+                  value={activeTenantId}
+                  onChange={(e) => handleSwitchTenant(e.target.value)}
+                  className="h-8 max-w-[220px] truncate rounded-[8px] border border-input bg-background px-2.5 text-xs font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {tenants.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.role})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="truncate text-sm font-bold tracking-tight text-foreground">
+                  {merchantName}
+                </span>
+              )}
             </div>
             <ThemeToggle />
             <Button

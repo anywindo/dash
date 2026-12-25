@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getStaleCommandCutoffIso } from "@/lib/deviceSync";
 import type { CommandType, DeviceCommand } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -48,6 +49,30 @@ export async function POST(
       return NextResponse.json(
         { error: "Perangkat tidak ditemukan" },
         { status: 404 }
+      );
+    }
+
+    const staleCutoffIso = getStaleCommandCutoffIso();
+    await admin
+      .from("device_commands")
+      .update({ status: "expired" })
+      .eq("device_id", device.id)
+      .eq("status", "pending")
+      .lt("created_at", staleCutoffIso);
+
+    const { data: existingPending } = await admin
+      .from("device_commands")
+      .select("id")
+      .eq("device_id", device.id)
+      .eq("command_type", body.commandType)
+      .eq("status", "pending")
+      .limit(1)
+      .maybeSingle();
+
+    if (existingPending) {
+      return NextResponse.json(
+        { error: "Perintah yang sama masih menunggu konfirmasi dari kiosk" },
+        { status: 409 }
       );
     }
 

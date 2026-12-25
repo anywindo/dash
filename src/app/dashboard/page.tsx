@@ -4,6 +4,11 @@ import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { formatIdr, isDeviceOnline } from "@/lib/utils";
 import type { KioskDevice, Transaction } from "@/types/database";
+import {
+  RevenueAnalytics,
+  type DailyRevenuePoint,
+  type DeviceRevenuePoint,
+} from "@/components/dashboard/revenue-analytics";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,11 +27,19 @@ import {
 
 export const dynamic = "force-dynamic";
 
+function getWibDateStr(date: Date): string {
+  const wib = new Date(date.getTime() + 7 * 3600 * 1000);
+  return wib.toISOString().slice(0, 10);
+}
+
 function getJakartaStartOfTodayIso(): string {
-  const now = new Date();
-  const wibNow = new Date(now.getTime() + 7 * 3600 * 1000);
-  const wibDateStr = wibNow.toISOString().slice(0, 10);
-  return new Date(`${wibDateStr}T00:00:00+07:00`).toISOString();
+  return new Date(`${getWibDateStr(new Date())}T00:00:00+07:00`).toISOString();
+}
+
+function getJakartaStartOf30DaysAgoIso(): string {
+  const todayWib = getWibDateStr(new Date());
+  const todayStartMs = new Date(`${todayWib}T00:00:00+07:00`).getTime();
+  return new Date(todayStartMs - 29 * 86_400_000).toISOString();
 }
 
 export default async function DashboardOverviewPage() {
@@ -35,8 +48,9 @@ export default async function DashboardOverviewPage() {
 
   const admin = createSupabaseAdminClient();
   const startOfTodayIso = getJakartaStartOfTodayIso();
+  const startOf30dIso = getJakartaStartOf30DaysAgoIso();
 
-  const [devicesRes, paidTodayRes, payCfgRes] = await Promise.all([
+  const [devicesRes, paid30dRes, payCfgRes] = await Promise.all([
     admin
       .from("kiosk_devices")
       .select("*")
@@ -45,11 +59,16 @@ export default async function DashboardOverviewPage() {
       .returns<KioskDevice[]>(),
     admin
       .from("transactions")
-      .select("id, amount_idr")
+      .select("id, amount_idr, paid_at, transaction_type, device_id")
       .eq("tenant_id", ctx.tenant.id)
       .eq("status", "paid")
-      .gte("paid_at", startOfTodayIso)
-      .returns<Pick<Transaction, "id" | "amount_idr">[]>(),
+      .gte("paid_at", startOf30dIso)
+      .returns<
+        Pick<
+          Transaction,
+          "id" | "amount_idr" | "paid_at" | "transaction_type" | "device_id"
+        >[]
+      >(),
     admin
       .from("tenant_payment_configs")
       .select("is_enabled, environment")
@@ -58,8 +77,68 @@ export default async function DashboardOverviewPage() {
   ]);
 
   const devices = devicesRes.data ?? [];
-  const paidToday = paidTodayRes.data ?? [];
+  const paid30d = paid30dRes.data ?? [];
+  const todayStartMs = new Date(startOfTodayIso).getTime();
+  const paidToday = paid30d.filter(
+    (tx) => tx.paid_at && new Date(tx.paid_at).getTime() >= todayStartMs
+  );
   const payCfg = payCfgRes.data;
+
+  const dailyMap = new Map<string, DailyRevenuePoint>();
+  for (let i = 29; i >= 0; i -= 1) {
+    const dayDate = new Date(todayStartMs - i * 86_400_000);
+    const dateKey = getWibDateStr(dayDate);
+    const label = dayDate.toLocaleDateString("id-ID", {
+      timeZone: "Asia/Jakarta",
+      day: "2-digit",
+      month: "short",
+    });
+    dailyMap.set(dateKey, {
+      dateKey,
+      label,
+      totalIdr: 0,
+      count: 0,
+      sessionIdr: 0,
+      reprintIdr: 0,
+    });
+  }
+
+  const deviceNameById = new Map(devices.map((d) => [d.id, d.device_name]));
+  const deviceRevMap = new Map<string, DeviceRevenuePoint>();
+
+  for (const tx of paid30d) {
+    if (tx.paid_at) {
+      const dateKey = getWibDateStr(new Date(tx.paid_at));
+      const point = dailyMap.get(dateKey);
+      if (point) {
+        point.totalIdr += tx.amount_idr;
+        point.count += 1;
+        if (tx.transaction_type === "reprint") {
+          point.reprintIdr += tx.amount_idr;
+        } else {
+          point.sessionIdr += tx.amount_idr;
+        }
+      }
+    }
+
+    const devKey = tx.device_id ?? "__unbound__";
+    const devEntry = deviceRevMap.get(devKey) ?? {
+      deviceId: devKey,
+      deviceName: tx.device_id
+        ? deviceNameById.get(tx.device_id) ?? "Kiosk"
+        : "Perangkat dilepas",
+      totalIdr: 0,
+      count: 0,
+    };
+    devEntry.totalIdr += tx.amount_idr;
+    devEntry.count += 1;
+    deviceRevMap.set(devKey, devEntry);
+  }
+
+  const dailySeries30d = Array.from(dailyMap.values());
+  const deviceRevenue30d = Array.from(deviceRevMap.values()).sort(
+    (a, b) => b.totalIdr - a.totalIdr
+  );
 
   const onlineCount = devices.filter((d) => isDeviceOnline(d.last_seen_at)).length;
   const revenueToday = paidToday.reduce((sum, tx) => sum + tx.amount_idr, 0);
@@ -130,6 +209,11 @@ export default async function DashboardOverviewPage() {
           </CardContent>
         </Card>
       </div>
+
+      <RevenueAnalytics
+        dailySeries30d={dailySeries30d}
+        deviceRevenue30d={deviceRevenue30d}
+      />
 
       <HigSettingsSection title="Peringatan & Status Cepat">
         {!payCfg?.is_enabled && (

@@ -19,6 +19,7 @@ export async function PATCH(request: Request) {
     const body = (await request.json().catch(() => ({}))) as {
       merchantName?: string;
       defaultPriceIdr?: number;
+      reprintPriceIdr?: number | null;
       qrisExpirySeconds?: number;
     };
 
@@ -29,6 +30,29 @@ export async function PATCH(request: Request) {
       body.qrisExpirySeconds === undefined
         ? ctx.tenant.qris_expiry_seconds
         : Number(body.qrisExpirySeconds);
+
+    let reprintPriceValue: number | null | undefined = undefined;
+    if (body.reprintPriceIdr !== undefined) {
+      if (
+        body.reprintPriceIdr === null ||
+        (body.reprintPriceIdr as unknown) === ""
+      ) {
+        reprintPriceValue = null;
+      } else {
+        const parsedReprint = Number(body.reprintPriceIdr);
+        if (
+          !Number.isInteger(parsedReprint) ||
+          parsedReprint < 1000 ||
+          parsedReprint > 100_000_000
+        ) {
+          return NextResponse.json(
+            { error: "Harga cetak ulang minimal Rp 1.000 (bilangan bulat)" },
+            { status: 400 }
+          );
+        }
+        reprintPriceValue = parsedReprint;
+      }
+    }
 
     if (!merchantName || merchantName.length > 80) {
       return NextResponse.json(
@@ -55,15 +79,23 @@ export async function PATCH(request: Request) {
       );
     }
 
+    const updatePayload: Record<string, unknown> = {
+      name: merchantName,
+      merchant_name: merchantName,
+      default_price_idr: defaultPriceIdr,
+      qris_expiry_seconds: qrisExpirySeconds,
+    };
+    if (
+      reprintPriceValue !== undefined &&
+      (reprintPriceValue !== null || "reprint_price_idr" in ctx.tenant)
+    ) {
+      updatePayload.reprint_price_idr = reprintPriceValue;
+    }
+
     const admin = createSupabaseAdminClient();
     const { data: tenant, error } = await admin
       .from("tenants")
-      .update({
-        name: merchantName,
-        merchant_name: merchantName,
-        default_price_idr: defaultPriceIdr,
-        qris_expiry_seconds: qrisExpirySeconds,
-      })
+      .update(updatePayload)
       .eq("id", ctx.tenant.id)
       .select("*")
       .single<Tenant>();

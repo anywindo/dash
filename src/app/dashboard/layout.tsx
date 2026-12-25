@@ -15,7 +15,15 @@ export default async function DashboardLayout({
   }
 
   return (
-    <DashboardNavShell merchantName={ctx.tenant.merchant_name}>
+    <DashboardNavShell
+      merchantName={ctx.tenant.merchant_name}
+      activeTenantId={ctx.tenant.id}
+      tenants={ctx.memberships.map((m) => ({
+        id: m.tenant.id,
+        name: m.tenant.merchant_name,
+        role: m.role,
+      }))}
+    >
       {children}
     </DashboardNavShell>
   );

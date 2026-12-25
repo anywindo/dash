@@ -39,10 +39,11 @@ const HIGHLIGHTS = [
 
 export default function LoginPage() {
   const router = useRouter();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [password, setPassword] = useState("");
+  const [turnstileTheme, setTurnstileTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
     try {
@@ -54,6 +55,27 @@ export default function LoginPage() {
     } catch {
       // Ignore storage errors
     }
+  }, []);
+
+  useEffect(() => {
+    const syncTheme = () => {
+      const attr = document.documentElement.dataset.theme;
+      if (attr === "dark" || attr === "light") {
+        setTurnstileTheme(attr);
+      } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+        setTurnstileTheme("dark");
+      } else {
+        setTurnstileTheme("light");
+      }
+    };
+
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    return () => observer.disconnect();
   }, []);
   const [businessName, setBusinessName] = useState("");
   const [loading, setLoading] = useState(false);
@@ -87,6 +109,23 @@ export default function LoginPage() {
 
     try {
       const supabase = createBrowserSupabaseClient();
+
+      if (mode === "forgot") {
+        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(
+          email.trim(),
+          {
+            redirectTo: `${window.location.origin}/auth/callback?next=/auth/reset-password`,
+            ...(activeToken ? { captchaToken: activeToken } : {}),
+          }
+        );
+        if (resetErr) throw resetErr;
+
+        resetCaptcha();
+        setMessage(
+          "Link reset password telah dikirim ke email Anda. Silakan cek kotak masuk atau folder spam."
+        );
+        return;
+      }
 
       if (mode === "register") {
         const { data, error: signUpErr } = await supabase.auth.signUp({
@@ -266,12 +305,16 @@ export default function LoginPage() {
               <h1 className="text-2xl font-extrabold tracking-[-0.03em] text-foreground">
                 {mode === "login"
                   ? "Masuk ke iBooth Dash"
-                  : "Daftar akun tenant"}
+                  : mode === "register"
+                    ? "Daftar akun tenant"
+                    : "Reset password"}
               </h1>
               <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                 {mode === "login"
                   ? "Pantau mesin photobooth, harga sesi, dan transaksi."
-                  : "Buat akun pemilik untuk langsung menyiapkan tenant pertama."}
+                  : mode === "register"
+                    ? "Buat akun pemilik untuk langsung menyiapkan tenant pertama."
+                    : "Masukkan email terdaftar untuk menerima link atur ulang password."}
               </p>
             </div>
 
@@ -313,21 +356,39 @@ export default function LoginPage() {
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="password">Password</Label>
-                    <Input
-                      id="password"
-                      type="password"
-                      required
-                      minLength={6}
-                      autoComplete={
-                        mode === "login" ? "current-password" : "new-password"
-                      }
-                      placeholder="Minimal 6 karakter"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
-                  </div>
+                  {mode !== "forgot" && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor="password">Password</Label>
+                        {mode === "login" && (
+                          <button
+                            type="button"
+                            className="text-xs font-semibold text-primary underline-offset-4 hover:underline"
+                            onClick={() => {
+                              setError(null);
+                              setMessage(null);
+                              setMode("forgot");
+                              resetCaptcha();
+                            }}
+                          >
+                            Lupa password?
+                          </button>
+                        )}
+                      </div>
+                      <Input
+                        id="password"
+                        type="password"
+                        required
+                        minLength={6}
+                        autoComplete={
+                          mode === "login" ? "current-password" : "new-password"
+                        }
+                        placeholder="Minimal 6 karakter"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                      />
+                    </div>
+                  )}
 
                   {mode === "login" && (
                     <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
@@ -363,7 +424,7 @@ export default function LoginPage() {
                           );
                         }}
                         options={{
-                          theme: "light",
+                          theme: turnstileTheme,
                           size: "flexible",
                           refreshExpired: "auto",
                         }}
@@ -399,7 +460,9 @@ export default function LoginPage() {
                       ? "Memproses..."
                       : mode === "login"
                         ? "Masuk ke Dashboard"
-                        : "Daftar & Buat Tenant"}
+                        : mode === "register"
+                          ? "Daftar & Buat Tenant"
+                          : "Kirim Link Reset Password"}
                   </Button>
                 </form>
 
@@ -458,7 +521,7 @@ export default function LoginPage() {
                     </>
                   ) : (
                     <>
-                      Sudah punya akun?{" "}
+                      {mode === "forgot" ? "Ingat password Anda? " : "Sudah punya akun? "}
                       <button
                         type="button"
                         className="font-semibold text-primary underline-offset-4 hover:underline"
@@ -469,7 +532,7 @@ export default function LoginPage() {
                           resetCaptcha();
                         }}
                       >
-                        Masuk
+                        {mode === "forgot" ? "Kembali ke halaman masuk" : "Masuk"}
                       </button>
                     </>
                   )}

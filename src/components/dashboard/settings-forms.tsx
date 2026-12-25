@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { PaymentEnvironment, Tenant } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,9 +25,15 @@ export function SettingsForms({
     isEnabled: boolean;
   };
 }) {
+  const router = useRouter();
   const [merchantName, setMerchantName] = useState(initialTenant.merchant_name);
   const [defaultPriceIdr, setDefaultPriceIdr] = useState(
     String(initialTenant.default_price_idr)
+  );
+  const [reprintPriceIdr, setReprintPriceIdr] = useState(
+    initialTenant.reprint_price_idr != null
+      ? String(initialTenant.reprint_price_idr)
+      : ""
   );
   const [qrisExpirySeconds, setQrisExpirySeconds] = useState(
     String(initialTenant.qris_expiry_seconds)
@@ -47,6 +54,7 @@ export function SettingsForms({
   );
   const [isEnabled, setIsEnabled] = useState(initialPaymentConfig.isEnabled);
   const [savingPayment, setSavingPayment] = useState(false);
+  const [testingPayment, setTestingPayment] = useState(false);
   const [paymentMsg, setPaymentMsg] = useState<{
     type: "ok" | "err";
     text: string;
@@ -70,6 +78,9 @@ export function SettingsForms({
         body: JSON.stringify({
           merchantName,
           defaultPriceIdr: Number(defaultPriceIdr),
+          reprintPriceIdr: reprintPriceIdr.trim()
+            ? Number(reprintPriceIdr)
+            : null,
           qrisExpirySeconds: Number(qrisExpirySeconds),
         }),
       });
@@ -81,6 +92,7 @@ export function SettingsForms({
         type: "ok",
         text: "Pengaturan merchant & harga berhasil disimpan.",
       });
+      router.refresh();
     } catch (err) {
       setTenantMsg({
         type: "err",
@@ -131,10 +143,51 @@ export function SettingsForms({
     }
   }
 
+  async function handleTestPayment() {
+    setTestingPayment(true);
+    setPaymentMsg(null);
+    try {
+      const res = await fetch("/api/tenant/payment-config/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          environment,
+          serverKey,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        throw new Error(
+          json.message || json.error || "Koneksi Midtrans gagal diverifikasi"
+        );
+      }
+      setPaymentMsg({
+        type: "ok",
+        text: json.message || "Koneksi Midtrans valid.",
+      });
+    } catch (err) {
+      setPaymentMsg({
+        type: "err",
+        text:
+          err instanceof Error ? err.message : "Gagal menguji koneksi Midtrans",
+      });
+    } finally {
+      setTestingPayment(false);
+    }
+  }
+
   async function copyWebhookUrl() {
-    await navigator.clipboard.writeText(webhookUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(webhookUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard API unavailable or blocked by browser permissions
+    }
   }
 
   return (
@@ -171,6 +224,23 @@ export function SettingsForms({
               required
               value={defaultPriceIdr}
               onChange={(e) => setDefaultPriceIdr(e.target.value)}
+              className="w-full tabular-nums sm:w-40"
+            />
+          </HigSettingsRow>
+
+          <HigSettingsRow
+            label="Harga Cetak Ulang (IDR)"
+            description="Opsional — kosongkan untuk ikut pengaturan kiosk"
+            htmlFor="reprintPriceIdr"
+          >
+            <Input
+              id="reprintPriceIdr"
+              type="number"
+              min={1000}
+              step={500}
+              placeholder="Contoh: 10000"
+              value={reprintPriceIdr}
+              onChange={(e) => setReprintPriceIdr(e.target.value)}
               className="w-full tabular-nums sm:w-40"
             />
           </HigSettingsRow>
@@ -294,8 +364,16 @@ export function SettingsForms({
                 {paymentMsg.text}
               </div>
             )}
-            <div className="flex justify-end">
-              <Button type="submit" disabled={savingPayment}>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={testingPayment || savingPayment}
+                onClick={handleTestPayment}
+              >
+                {testingPayment ? "Menguji..." : "Test Koneksi"}
+              </Button>
+              <Button type="submit" disabled={savingPayment || testingPayment}>
                 {savingPayment
                   ? "Mengenkripsi..."
                   : "Simpan Konfigurasi Midtrans"}
