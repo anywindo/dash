@@ -150,6 +150,7 @@ export function MerchantSettingsForm({
 
 export function MidtransSettingsForm({
   initialPaymentConfig,
+  canManagePayment = true,
 }: {
   initialPaymentConfig: {
     environment: PaymentEnvironment;
@@ -157,6 +158,7 @@ export function MidtransSettingsForm({
     serverKeyHint: string | null;
     isEnabled: boolean;
   };
+  canManagePayment?: boolean;
 }) {
   const [environment, setEnvironment] = useState<PaymentEnvironment>(
     initialPaymentConfig.environment
@@ -167,6 +169,7 @@ export function MidtransSettingsForm({
     initialPaymentConfig.serverKeyHint
   );
   const [isEnabled, setIsEnabled] = useState(initialPaymentConfig.isEnabled);
+  const [accountPassword, setAccountPassword] = useState("");
   const [savingPayment, setSavingPayment] = useState(false);
   const [testingPayment, setTestingPayment] = useState(false);
 
@@ -179,6 +182,11 @@ export function MidtransSettingsForm({
 
   async function handleSavePayment(e: React.FormEvent) {
     e.preventDefault();
+    if (!canManagePayment) return;
+    if (!accountPassword) {
+      showToast("Masukkan password akun Anda untuk konfirmasi.", "error");
+      return;
+    }
     setSavingPayment(true);
     try {
       const res = await fetch("/api/tenant/payment-config", {
@@ -189,6 +197,7 @@ export function MidtransSettingsForm({
           merchantId,
           serverKey,
           isEnabled,
+          password: accountPassword,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -202,6 +211,7 @@ export function MidtransSettingsForm({
         setServerKeyHint(json.config.serverKeyHint);
       }
       setServerKey("");
+      setAccountPassword("");
       const okMsg = "Konfigurasi Midtrans berhasil dienkripsi dan disimpan.";
       showToast(okMsg, "success");
     } catch (err) {
@@ -322,7 +332,29 @@ export function MidtransSettingsForm({
             <HigSwitch
               checked={isEnabled}
               onChange={setIsEnabled}
+              disabled={!canManagePayment}
               ariaLabel="Aktifkan Pembayaran"
+            />
+          </HigSettingsRow>
+
+          <HigSettingsRow
+            label="Konfirmasi Password Akun"
+            description={
+              canManagePayment
+                ? "Wajib diisi setiap kali menyimpan perubahan kredensial Midtrans"
+                : "Hanya owner tenant yang dapat mengubah kredensial Midtrans"
+            }
+            htmlFor="paymentAccountPassword"
+          >
+            <Input
+              id="paymentAccountPassword"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Password akun owner"
+              disabled={!canManagePayment}
+              value={accountPassword}
+              onChange={(e) => setAccountPassword(e.target.value)}
+              className="w-full sm:w-64"
             />
           </HigSettingsRow>
 
@@ -331,12 +363,15 @@ export function MidtransSettingsForm({
               <Button
                 type="button"
                 variant="outline"
-                disabled={testingPayment || savingPayment}
+                disabled={!canManagePayment || testingPayment || savingPayment}
                 onClick={handleTestPayment}
               >
                 {testingPayment ? "Menguji..." : "Test Koneksi"}
               </Button>
-              <Button type="submit" disabled={savingPayment || testingPayment}>
+              <Button
+                type="submit"
+                disabled={!canManagePayment || savingPayment || testingPayment}
+              >
                 {savingPayment
                   ? "Mengenkripsi..."
                   : "Simpan Konfigurasi Midtrans"}

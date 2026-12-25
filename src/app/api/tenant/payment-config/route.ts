@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDashboardContext } from "@/lib/dashboardAuth";
+import { getDashboardContext, verifyAccountPassword } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { encryptServerKey } from "@/lib/crypto";
 import { validateMidtransServerKey } from "@/lib/midtrans";
@@ -14,8 +14,11 @@ export async function POST(request: Request) {
     if (!ctx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    if (!["owner", "admin"].includes(ctx.role)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (ctx.role !== "owner") {
+      return NextResponse.json(
+        { error: "Hanya owner yang dapat mengubah konfigurasi pembayaran Midtrans" },
+        { status: 403 }
+      );
     }
 
     const body = (await request.json().catch(() => ({}))) as {
@@ -23,7 +26,16 @@ export async function POST(request: Request) {
       merchantId?: string;
       serverKey?: string;
       isEnabled?: boolean;
+      password?: string;
     };
+
+    const verified = await verifyAccountPassword(ctx.user.email, body.password);
+    if (!verified.ok) {
+      return NextResponse.json(
+        { error: verified.error },
+        { status: verified.status }
+      );
+    }
 
     const environment: PaymentEnvironment =
       body.environment === "production" ? "production" : "sandbox";

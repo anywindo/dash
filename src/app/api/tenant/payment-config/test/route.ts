@@ -17,8 +17,11 @@ export async function POST(request: Request) {
     if (!ctx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    if (!["owner", "admin"].includes(ctx.role)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (ctx.role !== "owner") {
+      return NextResponse.json(
+        { error: "Hanya owner yang dapat menguji konfigurasi pembayaran Midtrans" },
+        { status: 403 }
+      );
     }
 
     const body = (await request.json().catch(() => ({}))) as {

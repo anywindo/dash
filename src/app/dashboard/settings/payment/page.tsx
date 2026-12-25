@@ -35,6 +35,7 @@ export default async function SettingsPaymentPage() {
 
       <MidtransSettingsForm
         key={`midtrans-${ctx.tenant.id}`}
+        canManagePayment={ctx.role === "owner"}
         initialPaymentConfig={{
           environment: cfg?.environment ?? "sandbox",
           merchantId: cfg?.merchant_id ?? "",
