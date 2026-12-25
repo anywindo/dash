@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import type { User } from "@supabase/supabase-js";
+import { createClient, type User } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Tenant, TenantRole } from "@/types/database";
@@ -145,4 +145,56 @@ export async function getDashboardContext(options?: {
     role: active.role,
     memberships,
   };
+}
+
+export async function verifyAccountPassword(
+  email: string | undefined | null,
+  password: unknown
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  if (!email) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Akun tidak memiliki email untuk verifikasi password.",
+    };
+  }
+  if (typeof password !== "string" || password.length === 0) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Masukkan password akun Anda untuk konfirmasi.",
+    };
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return {
+      ok: false,
+      status: 500,
+      error: "Konfigurasi autentikasi server belum lengkap.",
+    };
+  }
+
+  const verifier = createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+
+  const { error } = await verifier.auth.signInWithPassword({
+    email,
+    password,
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      status: 403,
+      error: "Password akun salah. Silakan coba lagi.",
+    };
+  }
+
+  return { ok: true };
 }

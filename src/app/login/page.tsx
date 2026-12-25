@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { showToast } from "@/components/ui/toast";
 import { Check, MonitorSmartphone, QrCode, Wrench } from "lucide-react";
 
 const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
@@ -81,8 +82,6 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [turnstileFailed, setTurnstileFailed] = useState(false);
   const turnstileRef = useRef<TurnstileInstance | null>(null);
 
@@ -94,13 +93,11 @@ export default function LoginPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    setMessage(null);
 
     if (turnstileSiteKey && !captchaToken) {
-      setError(
-        "Silakan selesaikan verifikasi keamanan (Turnstile) terlebih dahulu."
-      );
+      const msg =
+        "Silakan selesaikan verifikasi keamanan (Turnstile) terlebih dahulu.";
+      showToast(msg, "error");
       return;
     }
 
@@ -121,9 +118,9 @@ export default function LoginPage() {
         if (resetErr) throw resetErr;
 
         resetCaptcha();
-        setMessage(
-          "Link reset password telah dikirim ke email Anda. Silakan cek kotak masuk atau folder spam."
-        );
+        const resetMsg =
+          "Link reset password telah dikirim ke email Anda. Silakan cek kotak masuk atau folder spam.";
+        showToast(resetMsg, "success");
         return;
       }
 
@@ -144,9 +141,9 @@ export default function LoginPage() {
 
         if (!data.session) {
           resetCaptcha();
-          setMessage(
-            "Akun berhasil dibuat. Silakan cek email Anda untuk konfirmasi sebelum masuk."
-          );
+          const confirmMsg =
+            "Akun berhasil dibuat. Silakan cek email Anda untuk konfirmasi sebelum masuk.";
+          showToast(confirmMsg, "success");
           setMode("login");
           return;
         }
@@ -188,14 +185,14 @@ export default function LoginPage() {
       router.refresh();
     } catch (err) {
       resetCaptcha();
-      setError(err instanceof Error ? err.message : "Autentikasi gagal");
+      const msg = err instanceof Error ? err.message : "Autentikasi gagal";
+      showToast(msg, "error");
     } finally {
       setLoading(false);
     }
   }
 
   async function handleGoogleLogin() {
-    setError(null);
     setGoogleLoading(true);
     try {
       const supabase = createBrowserSupabaseClient();
@@ -207,7 +204,9 @@ export default function LoginPage() {
       });
       if (oauthErr) throw oauthErr;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal masuk dengan Google");
+      const msg =
+        err instanceof Error ? err.message : "Gagal masuk dengan Google";
+      showToast(msg, "error");
       setGoogleLoading(false);
     }
   }
@@ -365,8 +364,6 @@ export default function LoginPage() {
                             type="button"
                             className="text-xs font-semibold text-primary underline-offset-4 hover:underline"
                             onClick={() => {
-                              setError(null);
-                              setMessage(null);
                               setMode("forgot");
                               resetCaptcha();
                             }}
@@ -410,7 +407,6 @@ export default function LoginPage() {
                         onSuccess={(token) => {
                           setCaptchaToken(token);
                           setTurnstileFailed(false);
-                          setError(null);
                         }}
                         onExpire={() => {
                           setCaptchaToken(null);
@@ -419,8 +415,9 @@ export default function LoginPage() {
                         onError={(code) => {
                           setCaptchaToken(null);
                           setTurnstileFailed(true);
-                          setError(
-                            `Turnstile gagal dimuat (kode: ${code}). Pastikan domain ini (mis. localhost) terdaftar di Allowed Hostnames Cloudflare Turnstile.`
+                          showToast(
+                            `Turnstile gagal dimuat (kode: ${code}). Pastikan domain ini (mis. localhost) terdaftar di Allowed Hostnames Cloudflare Turnstile.`,
+                            "error"
                           );
                         }}
                         options={{
@@ -439,14 +436,6 @@ export default function LoginPage() {
                         </button>
                       )}
                     </div>
-                  )}
-
-                  {error && (
-                    <div className="alert alert-error text-xs">{error}</div>
-                  )}
-
-                  {message && (
-                    <div className="alert alert-ok text-xs">{message}</div>
                   )}
 
                   <Button
@@ -510,8 +499,6 @@ export default function LoginPage() {
                         type="button"
                         className="font-semibold text-primary underline-offset-4 hover:underline"
                         onClick={() => {
-                          setError(null);
-                          setMessage(null);
                           setMode("register");
                           resetCaptcha();
                         }}
@@ -526,8 +513,6 @@ export default function LoginPage() {
                         type="button"
                         className="font-semibold text-primary underline-offset-4 hover:underline"
                         onClick={() => {
-                          setError(null);
-                          setMessage(null);
                           setMode("login");
                           resetCaptcha();
                         }}

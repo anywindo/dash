@@ -2,7 +2,20 @@ export type TenantRole = "owner" | "admin";
 
 export type LicenseStatus = "active" | "expired" | "suspended";
 
-export type CommandType = "grant_free_session" | "force_logout";
+export type OperationMode = "paid" | "free_event";
+
+export type CommandType =
+  | "grant_free_session"
+  | "force_logout"
+  | "reload_ui"
+  | "restart_app"
+  | "reset_to_idle"
+  | "test_print"
+  | "test_camera"
+  | "unlock_settings"
+  | "update_hardware_settings";
+
+export type VoucherDiscountType = "free" | "fixed" | "percent";
 
 export type CommandStatus = "pending" | "acknowledged" | "expired";
 
@@ -25,6 +38,10 @@ export interface Tenant {
   default_price_idr: number;
   reprint_price_idr?: number | null;
   qris_expiry_seconds: number;
+  alerts_enabled?: boolean;
+  alert_webhook_url?: string | null;
+  alert_telegram_chat_id?: string | null;
+  alert_low_paper_threshold?: number;
   created_at: string;
   updated_at: string;
 }
@@ -36,6 +53,114 @@ export interface TenantMember {
   created_at: string;
 }
 
+export interface DeviceCameraOption {
+  deviceId: string;
+  label: string;
+}
+
+export interface DevicePrinterOption {
+  name: string;
+  isDefault?: boolean;
+}
+
+export interface PrinterOptionChoice {
+  value: string;
+  label: string;
+}
+
+export interface PrinterDriverOption {
+  key: string;
+  label: string;
+  defaultValue?: string;
+  choices: PrinterOptionChoice[];
+}
+
+export interface DeviceCameraTestResult {
+  ok: boolean;
+  deviceLabel?: string;
+  width?: number;
+  height?: number;
+  snapshotDataUrl?: string;
+  error?: string;
+  testedAt: string;
+  commandId?: string;
+}
+
+export interface DeviceExportSettings {
+  format: "png" | "jpeg";
+  ppi: 150 | 300 | 600;
+  colorMode: "rgb" | "cmyk";
+  includeBleed: boolean;
+  bleed: number;
+  bleedColor: string;
+}
+
+export interface DeviceKioskOptions {
+  kioskActive?: boolean;
+  sessionDurationMinutes: number;
+  maxPrintCopies: number;
+  termsEnabled: boolean;
+  termsTitle: string;
+  customTermsMarkdown: string;
+  disableLogin: boolean;
+  disableEditing: boolean;
+  disableLanguageSwitch: boolean;
+  disableThemeSwitch: boolean;
+  disableTutorial: boolean;
+  disableCloudTemplates: boolean;
+  disableCatalogFilters: boolean;
+  disableTemplateSocial: boolean;
+  allowBackToCatalog: boolean;
+  disableCameraSelect: boolean;
+  disableEffects: boolean;
+  disableRetake: boolean;
+  disableMirrorToggle: boolean;
+  disableTimerControl: boolean;
+  disableAutoMode: boolean;
+  disablePrinting: boolean;
+  disableQrShare: boolean;
+  allowDirectDownload: boolean;
+  disableLiveOutputs: boolean;
+  disableBackToBooth: boolean;
+}
+
+export interface DeviceBrandingOptions {
+  welcomeEnabled: boolean;
+  welcomeTitle: string;
+  welcomeSubtitle: string;
+  welcomeButtonText: string;
+  welcomeLogoUrl: string;
+  welcomeBackgroundType: "color" | "image";
+  welcomeBackgroundColor: string;
+  welcomeBackgroundImage: string;
+  welcomeAccentColor: string;
+  welcomeTextColor: string;
+  welcomeOverlayOpacity: number;
+  mainUiBrandName: string;
+  mainUiTheme: "inherit" | "light" | "dark";
+  mainUiLogoUrl: string;
+  mainUiAccentColor: string;
+}
+
+export interface DeviceHardwareConfig {
+  cameras?: DeviceCameraOption[];
+  cameraSettings?: {
+    deviceId: string;
+    deviceLabel: string;
+  };
+  cameraTest?: DeviceCameraTestResult | null;
+  printers?: DevicePrinterOption[];
+  printerSettings?: {
+    enabled: boolean;
+    deviceName: string;
+    optionsByPrinter?: Record<string, Record<string, string>>;
+  };
+  printerOptionsByName?: Record<string, PrinterDriverOption[]>;
+  exportSettings?: DeviceExportSettings;
+  kioskOptions?: DeviceKioskOptions;
+  brandingOptions?: DeviceBrandingOptions;
+}
+
 export interface KioskDevice {
   id: string;
   tenant_id: string;
@@ -45,6 +170,19 @@ export interface KioskDevice {
   license_expires_at: string | null;
   maintenance_mode: boolean;
   maintenance_message: string | null;
+  operation_mode?: OperationMode;
+  price_override_idr?: number | null;
+  reprint_price_override_idr?: number | null;
+  operating_hours_enabled?: boolean;
+  open_time?: string | null;
+  close_time?: string | null;
+  app_version?: string | null;
+  os_platform?: string | null;
+  disk_free_mb?: number | null;
+  uptime_seconds?: number | null;
+  printer_name?: string | null;
+  hardware_config?: DeviceHardwareConfig | null;
+  last_alert_at?: string | null;
   camera_status: string;
   printer_status: string;
   print_count: number;
@@ -60,6 +198,7 @@ export interface DeviceCommand {
   tenant_id: string;
   command_type: CommandType;
   status: CommandStatus;
+  payload?: Record<string, unknown> | null;
   created_by: string | null;
   created_at: string;
   acknowledged_at: string | null;
@@ -103,4 +242,39 @@ export interface WebhookEvent {
   order_id: string;
   payload: Record<string, unknown>;
   processed_at: string;
+}
+
+export interface Voucher {
+  id: string;
+  tenant_id: string;
+  device_id: string | null;
+  code: string;
+  discount_type: VoucherDiscountType;
+  discount_value: number;
+  max_uses: number;
+  used_count: number;
+  is_active: boolean;
+  expires_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type DeviceUsageEventType =
+  | "heartbeat"
+  | "print"
+  | "session"
+  | "hardware_alert"
+  | "mode_change"
+  | "online"
+  | "offline";
+
+export interface DeviceUsageLog {
+  id: string;
+  tenant_id: string;
+  device_id: string;
+  event_type: DeviceUsageEventType;
+  summary: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
 }

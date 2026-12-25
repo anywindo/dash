@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
-import { getDashboardContext } from "@/lib/dashboardAuth";
+import { getDashboardContext, verifyAccountPassword } from "@/lib/dashboardAuth";
+import { HHMM_REGEX } from "@/lib/deviceSchedule";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import type { KioskDevice } from "@/types/database";
+import { recordDeviceUsageLogs, type UsageLogEntry } from "@/lib/usageLog";
+import type { KioskDevice, OperationMode } from "@/types/database";
 
 export const runtime = "nodejs";
 export const preferredRegion = "sin1";
@@ -26,6 +28,12 @@ export async function PATCH(
       maintenanceMessage?: string | null;
       paperCapacity?: number;
       printCount?: number;
+      operationMode?: OperationMode;
+      priceOverrideIdr?: number | null;
+      reprintPriceOverrideIdr?: number | null;
+      operatingHoursEnabled?: boolean;
+      openTime?: string | null;
+      closeTime?: string | null;
     };
 
     const updates: Record<string, unknown> = {};
@@ -57,6 +65,70 @@ export async function PATCH(
     ) {
       updates.print_count = body.printCount;
     }
+    if (body.operationMode !== undefined) {
+      if (body.operationMode !== "paid" && body.operationMode !== "free_event") {
+        return NextResponse.json(
+          { error: "operationMode harus paid atau free_event" },
+          { status: 400 }
+        );
+      }
+      updates.operation_mode = body.operationMode;
+    }
+    if (body.priceOverrideIdr !== undefined) {
+      if (body.priceOverrideIdr === null) {
+        updates.price_override_idr = null;
+      } else {
+        const parsed = Number(body.priceOverrideIdr);
+        if (!Number.isInteger(parsed) || parsed < 1000 || parsed > 100_000_000) {
+          return NextResponse.json(
+            { error: "Harga khusus per sesi minimal Rp 1.000 (bilangan bulat)" },
+            { status: 400 }
+          );
+        }
+        updates.price_override_idr = parsed;
+      }
+    }
+    if (body.reprintPriceOverrideIdr !== undefined) {
+      if (body.reprintPriceOverrideIdr === null) {
+        updates.reprint_price_override_idr = null;
+      } else {
+        const parsed = Number(body.reprintPriceOverrideIdr);
+        if (!Number.isInteger(parsed) || parsed < 1000 || parsed > 100_000_000) {
+          return NextResponse.json(
+            { error: "Harga cetak ulang khusus minimal Rp 1.000 (bilangan bulat)" },
+            { status: 400 }
+          );
+        }
+        updates.reprint_price_override_idr = parsed;
+      }
+    }
+    if (typeof body.operatingHoursEnabled === "boolean") {
+      updates.operating_hours_enabled = body.operatingHoursEnabled;
+    }
+    if (body.openTime !== undefined) {
+      if (body.openTime === null || body.openTime === "") {
+        updates.open_time = null;
+      } else if (typeof body.openTime === "string" && HHMM_REGEX.test(body.openTime.trim())) {
+        updates.open_time = body.openTime.trim();
+      } else {
+        return NextResponse.json(
+          { error: "Format jam buka harus HH:MM (00:00–23:59)" },
+          { status: 400 }
+        );
+      }
+    }
+    if (body.closeTime !== undefined) {
+      if (body.closeTime === null || body.closeTime === "") {
+        updates.close_time = null;
+      } else if (typeof body.closeTime === "string" && HHMM_REGEX.test(body.closeTime.trim())) {
+        updates.close_time = body.closeTime.trim();
+      } else {
+        return NextResponse.json(
+          { error: "Format jam tutup harus HH:MM (00:00–23:59)" },
+          { status: 400 }
+        );
+      }
+    }
 
     if (Object.keys(updates).length === 0) {
       return NextResponse.json(
@@ -84,6 +156,53 @@ export async function PATCH(
       );
     }
 
+    const logEntries: UsageLogEntry[] = [];
+    if (body.operationMode !== undefined) {
+      logEntries.push({
+        tenantId: ctx.tenant.id,
+        deviceId: device.id,
+        eventType: "mode_change",
+        summary:
+          device.operation_mode === "free_event"
+            ? `${device.device_name} masuk Mode Event (Gratis)`
+            : `${device.device_name} kembali ke Mode Berbayar (QRIS)`,
+        metadata: { operationMode: device.operation_mode },
+      });
+    }
+    if (typeof body.maintenanceMode === "boolean") {
+      logEntries.push({
+        tenantId: ctx.tenant.id,
+        deviceId: device.id,
+        eventType: "mode_change",
+        summary: device.maintenance_mode
+          ? `${device.device_name} masuk Mode Maintenance`
+          : `${device.device_name} keluar dari Mode Maintenance`,
+        metadata: { maintenanceMode: device.maintenance_mode },
+      });
+    }
+    if (
+      typeof body.paperCapacity === "number" ||
+      typeof body.printCount === "number"
+    ) {
+      logEntries.push({
+        tenantId: ctx.tenant.id,
+        deviceId: device.id,
+        eventType: "print",
+        summary: `Counter kertas diperbarui (${device.print_count}/${device.paper_capacity} lbr)`,
+        metadata: {
+          printCount: device.print_count,
+          paperCapacity: device.paper_capacity,
+          paperRemaining:
+            device.paper_capacity > 0
+              ? Math.max(0, device.paper_capacity - device.print_count)
+              : null,
+        },
+      });
+    }
+    if (logEntries.length > 0) {
+      await recordDeviceUsageLogs(logEntries);
+    }
+
     return NextResponse.json({ device });
   } catch (err) {
     return NextResponse.json(
@@ -94,7 +213,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -104,6 +223,17 @@ export async function DELETE(
     }
     if (!["owner", "admin"].includes(ctx.role)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const body = (await request.json().catch(() => ({}))) as {
+      password?: string;
+    };
+    const verified = await verifyAccountPassword(ctx.user.email, body.password);
+    if (!verified.ok) {
+      return NextResponse.json(
+        { error: verified.error },
+        { status: verified.status }
+      );
     }
 
     const { id } = await context.params;

@@ -10,6 +10,7 @@ import type {
 } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { DataTablePagination } from "@/components/ui/data-table-pagination";
 import {
   Dialog,
   DialogContent,
@@ -18,7 +19,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { HigSegmented } from "@/components/ui/hig-settings";
 import { Input } from "@/components/ui/input";
+import { showToast } from "@/components/ui/toast";
 import {
   Table,
   TableBody,
@@ -28,15 +31,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  ChevronLeft,
-  ChevronRight,
+  ChevronDown,
   Download,
   RefreshCw,
   Search,
 } from "lucide-react";
 
 type DatePreset = "all" | "today" | "7d" | "30d" | "custom";
-const PAGE_SIZE = 25;
 
 const STATUS_FILTERS: Array<{ value: "all" | TransactionStatus; label: string }> =
   [
@@ -130,21 +131,17 @@ export function TransactionList({
   const [deviceFilter, setDeviceFilter] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<"all" | TransactionType>("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
-  const [syncFeedback, setSyncFeedback] = useState<{
-    type: "ok" | "err";
-    text: string;
-  } | null>(null);
 
   useEffect(() => {
     setPage(1);
-  }, [query, statusFilter, datePreset, customFrom, customTo, deviceFilter, typeFilter]);
+  }, [query, statusFilter, datePreset, customFrom, customTo, deviceFilter, typeFilter, pageSize]);
 
   async function syncTransactionStatus(tx: Transaction) {
     setSyncingId(tx.id);
-    setSyncFeedback(null);
     try {
       const res = await fetch(`/api/transactions/${tx.id}/sync`, {
         method: "POST",
@@ -162,19 +159,15 @@ export function TransactionList({
         prev.map((item) => (item.id === updated.id ? updated : item))
       );
       setSelectedTx((prev) => (prev?.id === updated.id ? updated : prev));
-      setSyncFeedback({
-        type: "ok",
-        text:
-          updated.status !== tx.status
-            ? `Status ${updated.order_id} diperbarui menjadi ${updated.status}.`
-            : `Transaksi ${updated.order_id} masih berstatus ${updated.status}.`,
-      });
+      const okMsg =
+        updated.status !== tx.status
+          ? `Status ${updated.order_id} diperbarui menjadi ${updated.status}.`
+          : `Transaksi ${updated.order_id} masih berstatus ${updated.status}.`;
+      showToast(okMsg, "success");
     } catch (err) {
-      setSyncFeedback({
-        type: "err",
-        text:
-          err instanceof Error ? err.message : "Gagal memeriksa status Midtrans",
-      });
+      const msg =
+        err instanceof Error ? err.message : "Gagal memeriksa status Midtrans";
+      showToast(msg, "error");
     } finally {
       setSyncingId(null);
     }
@@ -278,6 +271,21 @@ export function TransactionList({
     typeFilter,
   ]);
 
+  const statusCounts = useMemo(() => {
+    const counts: Record<"all" | TransactionStatus, number> = {
+      all: transactions.length,
+      paid: 0,
+      pending: 0,
+      expired: 0,
+      failed: 0,
+      cancelled: 0,
+    };
+    for (const tx of transactions) {
+      counts[tx.status] += 1;
+    }
+    return counts;
+  }, [transactions]);
+
   const paidSummary = useMemo(() => {
     let paidCount = 0;
     let paidTotal = 0;
@@ -290,12 +298,12 @@ export function TransactionList({
     return { paidCount, paidTotal };
   }, [filtered]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const paginated = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_SIZE;
-    return filtered.slice(start, start + PAGE_SIZE);
-  }, [filtered, currentPage]);
+    const start = (currentPage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, currentPage, pageSize]);
 
   function handleExportCsv() {
     const headers = [
@@ -342,134 +350,125 @@ export function TransactionList({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="relative w-full lg:max-w-xs">
-          <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Cari order_id / provider_tx_id..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="pl-9"
-          />
+      <div className="flex flex-col gap-3 rounded-[12px] border border-border bg-card p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative w-full lg:max-w-xs">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Cari order_id / provider_tx_id..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="h-12 rounded-[12px] pl-11 text-sm"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative">
+              <select
+                aria-label="Filter perangkat"
+                value={deviceFilter}
+                onChange={(e) => setDeviceFilter(e.target.value)}
+                className="h-12 cursor-pointer appearance-none rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="all">Semua Perangkat</option>
+                {devices.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.device_name}
+                  </option>
+                ))}
+                <option value="unbound">Perangkat dilepas</option>
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              />
+            </div>
+
+            <div className="relative">
+              <select
+                aria-label="Filter jenis transaksi"
+                value={typeFilter}
+                onChange={(e) =>
+                  setTypeFilter(e.target.value as "all" | TransactionType)
+                }
+                className="h-12 cursor-pointer appearance-none rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="all">Semua Jenis</option>
+                <option value="session">Sesi Foto</option>
+                <option value="reprint">Cetak Ulang</option>
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              />
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleExportCsv}
+              disabled={filtered.length === 0}
+            >
+              <Download className="h-4 w-4" />
+              Export CSV
+            </Button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Filter perangkat"
-            value={deviceFilter}
-            onChange={(e) => setDeviceFilter(e.target.value)}
-            className="h-9 rounded-[8px] border border-input bg-background px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="all">Semua Perangkat</option>
-            {devices.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.device_name}
-              </option>
-            ))}
-            <option value="unbound">Perangkat dilepas</option>
-          </select>
-
-          <select
-            aria-label="Filter jenis transaksi"
-            value={typeFilter}
-            onChange={(e) =>
-              setTypeFilter(e.target.value as "all" | TransactionType)
-            }
-            className="h-9 rounded-[8px] border border-input bg-background px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="all">Semua Jenis</option>
-            <option value="session">Sesi Foto</option>
-            <option value="reprint">Cetak Ulang</option>
-          </select>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleExportCsv}
-            disabled={filtered.length === 0}
-          >
-            <Download className="h-3.5 w-3.5" />
-            Export CSV
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {STATUS_FILTERS.map((item) => (
             <button
               key={item.value}
               type="button"
               onClick={() => setStatusFilter(item.value)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                statusFilter === item.value
-                  ? "bg-primary text-primary-foreground"
-                  : "border border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground"
+              className={`touch-filter-pill tabular-nums ${
+                statusFilter === item.value ? "is-active" : ""
               }`}
             >
-              {item.label}
+              {item.label} ({statusCounts[item.value]})
             </button>
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {DATE_PRESETS.map((preset) => (
-            <button
-              key={preset.value}
-              type="button"
-              onClick={() => setDatePreset(preset.value)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                datePreset === preset.value
-                  ? "bg-foreground text-background"
-                  : "border border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground"
-              }`}
-            >
-              {preset.label}
-            </button>
-          ))}
+        <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="max-w-full overflow-x-auto">
+            <HigSegmented
+              ariaLabel="Rentang tanggal transaksi"
+              value={datePreset}
+              onChange={setDatePreset}
+              options={DATE_PRESETS}
+            />
+          </div>
+
+          <p className="text-xs font-medium text-muted-foreground tabular-nums">
+            {filtered.length} transaksi · {paidSummary.paidCount} paid (
+            {formatIdr(paidSummary.paidTotal)})
+          </p>
         </div>
+
+        {datePreset === "custom" && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+            <span className="text-xs font-semibold text-muted-foreground">
+              Rentang WIB:
+            </span>
+            <Input
+              type="date"
+              aria-label="Dari tanggal"
+              value={customFrom}
+              onChange={(e) => setCustomFrom(e.target.value)}
+              className="h-10 w-auto rounded-[10px] text-xs"
+            />
+            <span className="text-xs text-muted-foreground">s/d</span>
+            <Input
+              type="date"
+              aria-label="Sampai tanggal"
+              value={customTo}
+              onChange={(e) => setCustomTo(e.target.value)}
+              className="h-10 w-auto rounded-[10px] text-xs"
+            />
+          </div>
+        )}
       </div>
-
-      {datePreset === "custom" && (
-        <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-border bg-card p-3">
-          <span className="text-xs font-semibold text-muted-foreground">
-            Rentang WIB:
-          </span>
-          <Input
-            type="date"
-            aria-label="Dari tanggal"
-            value={customFrom}
-            onChange={(e) => setCustomFrom(e.target.value)}
-            className="h-8 w-auto text-xs"
-          />
-          <span className="text-xs text-muted-foreground">s/d</span>
-          <Input
-            type="date"
-            aria-label="Sampai tanggal"
-            value={customTo}
-            onChange={(e) => setCustomTo(e.target.value)}
-            className="h-8 w-auto text-xs"
-          />
-        </div>
-      )}
-
-      <p className="px-1 text-xs text-muted-foreground tabular-nums">
-        {filtered.length} transaksi · {paidSummary.paidCount} paid (
-        {formatIdr(paidSummary.paidTotal)})
-      </p>
-
-      {syncFeedback && (
-        <div
-          className={
-            syncFeedback.type === "ok"
-              ? "alert alert-ok text-xs"
-              : "alert alert-error text-xs"
-          }
-        >
-          {syncFeedback.text}
-        </div>
-      )}
 
       {filtered.length === 0 ? (
         <Card>
@@ -523,8 +522,6 @@ export function TransactionList({
                       <Button
                         type="button"
                         variant="outline"
-                        size="sm"
-                        className="h-7 px-2.5 text-xs"
                         disabled={syncingId === tx.id}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -532,7 +529,7 @@ export function TransactionList({
                         }}
                       >
                         <RefreshCw
-                          className={`h-3 w-3 ${syncingId === tx.id ? "animate-spin" : ""}`}
+                          className={`h-4 w-4 ${syncingId === tx.id ? "animate-spin" : ""}`}
                         />
                         Cek Status
                       </Button>
@@ -604,8 +601,6 @@ export function TransactionList({
                         <Button
                           type="button"
                           variant="outline"
-                          size="sm"
-                          className="h-7 px-2.5 text-xs"
                           disabled={syncingId === tx.id}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -613,7 +608,7 @@ export function TransactionList({
                           }}
                         >
                           <RefreshCw
-                            className={`h-3 w-3 ${syncingId === tx.id ? "animate-spin" : ""}`}
+                            className={`h-4 w-4 ${syncingId === tx.id ? "animate-spin" : ""}`}
                           />
                           Cek Status
                         </Button>
@@ -629,42 +624,14 @@ export function TransactionList({
             </Table>
           </div>
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
-              <span className="tabular-nums">
-                Menampilkan {(currentPage - 1) * PAGE_SIZE + 1}–
-                {Math.min(currentPage * PAGE_SIZE, filtered.length)} dari{" "}
-                {filtered.length} transaksi
-              </span>
-              <div className="flex items-center gap-1.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 px-2.5"
-                  disabled={currentPage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                  Prev
-                </Button>
-                <span className="px-2 font-semibold tabular-nums text-foreground">
-                  {currentPage} / {totalPages}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 px-2.5"
-                  disabled={currentPage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  Next
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
+          <DataTablePagination
+            totalItems={filtered.length}
+            pageSize={pageSize}
+            onPageSizeChange={setPageSize}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setPage}
+          />
         </>
       )}
 

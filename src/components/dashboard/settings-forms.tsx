@@ -11,19 +11,13 @@ import {
   HigSwitch,
 } from "@/components/ui/hig-settings";
 import { Input } from "@/components/ui/input";
-import { Check, Copy, KeyRound, Store, Webhook } from "lucide-react";
+import { showToast } from "@/components/ui/toast";
+import { Bell, Check, Copy, KeyRound, Store, Webhook } from "lucide-react";
 
-export function SettingsForms({
+export function MerchantSettingsForm({
   initialTenant,
-  initialPaymentConfig,
 }: {
   initialTenant: Tenant;
-  initialPaymentConfig: {
-    environment: PaymentEnvironment;
-    merchantId: string;
-    serverKeyHint: string | null;
-    isEnabled: boolean;
-  };
 }) {
   const router = useRouter();
   const [merchantName, setMerchantName] = useState(initialTenant.merchant_name);
@@ -39,38 +33,10 @@ export function SettingsForms({
     String(initialTenant.qris_expiry_seconds)
   );
   const [savingTenant, setSavingTenant] = useState(false);
-  const [tenantMsg, setTenantMsg] = useState<{
-    type: "ok" | "err";
-    text: string;
-  } | null>(null);
-
-  const [environment, setEnvironment] = useState<PaymentEnvironment>(
-    initialPaymentConfig.environment
-  );
-  const [merchantId, setMerchantId] = useState(initialPaymentConfig.merchantId);
-  const [serverKey, setServerKey] = useState("");
-  const [serverKeyHint, setServerKeyHint] = useState<string | null>(
-    initialPaymentConfig.serverKeyHint
-  );
-  const [isEnabled, setIsEnabled] = useState(initialPaymentConfig.isEnabled);
-  const [savingPayment, setSavingPayment] = useState(false);
-  const [testingPayment, setTestingPayment] = useState(false);
-  const [paymentMsg, setPaymentMsg] = useState<{
-    type: "ok" | "err";
-    text: string;
-  } | null>(null);
-
-  const [webhookUrl, setWebhookUrl] = useState("/api/webhooks/midtrans");
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    setWebhookUrl(`${window.location.origin}/api/webhooks/midtrans`);
-  }, []);
 
   async function handleSaveTenant(e: React.FormEvent) {
     e.preventDefault();
     setSavingTenant(true);
-    setTenantMsg(null);
     try {
       const res = await fetch("/api/tenant/settings", {
         method: "PATCH",
@@ -88,25 +54,132 @@ export function SettingsForms({
       if (!res.ok) {
         throw new Error(json.error || "Gagal menyimpan pengaturan merchant");
       }
-      setTenantMsg({
-        type: "ok",
-        text: "Pengaturan merchant & harga berhasil disimpan.",
-      });
+      const okMsg = "Pengaturan merchant & harga berhasil disimpan.";
+      showToast(okMsg, "success");
       router.refresh();
     } catch (err) {
-      setTenantMsg({
-        type: "err",
-        text: err instanceof Error ? err.message : "Gagal menyimpan",
-      });
+      const msg = err instanceof Error ? err.message : "Gagal menyimpan";
+      showToast(msg, "error");
     } finally {
       setSavingTenant(false);
     }
   }
 
+  return (
+    <form onSubmit={handleSaveTenant}>
+      <HigSettingsSection
+        title="Merchant & Harga Sesi"
+        footer="Harga di atas menjadi nominal resmi yang ditagihkan ke pelanggan (kecuali mesin memiliki harga khusus)."
+      >
+        <HigSettingsRow
+          icon={<Store className="h-4 w-4" />}
+          label="Nama Merchant"
+          htmlFor="merchantName"
+        >
+          <Input
+            id="merchantName"
+            required
+            value={merchantName}
+            onChange={(e) => setMerchantName(e.target.value)}
+            className="w-full sm:w-64"
+          />
+        </HigSettingsRow>
+
+        <HigSettingsRow
+          label="Harga per Sesi (IDR)"
+          description="Minimal Rp 1.000, kelipatan Rp 500"
+          htmlFor="defaultPriceIdr"
+        >
+          <Input
+            id="defaultPriceIdr"
+            type="number"
+            min={1000}
+            step={500}
+            required
+            value={defaultPriceIdr}
+            onChange={(e) => setDefaultPriceIdr(e.target.value)}
+            className="w-full tabular-nums sm:w-40"
+          />
+        </HigSettingsRow>
+
+        <HigSettingsRow
+          label="Harga Cetak Ulang (IDR)"
+          description="Opsional — kosongkan untuk ikut pengaturan kiosk"
+          htmlFor="reprintPriceIdr"
+        >
+          <Input
+            id="reprintPriceIdr"
+            type="number"
+            min={1000}
+            step={500}
+            placeholder="Contoh: 10000"
+            value={reprintPriceIdr}
+            onChange={(e) => setReprintPriceIdr(e.target.value)}
+            className="w-full tabular-nums sm:w-40"
+          />
+        </HigSettingsRow>
+
+        <HigSettingsRow
+          label="Batas Waktu Pembayaran (detik)"
+          description="Antara 60 hingga 3600 detik"
+          htmlFor="qrisExpirySeconds"
+        >
+          <Input
+            id="qrisExpirySeconds"
+            type="number"
+            min={60}
+            max={3600}
+            required
+            value={qrisExpirySeconds}
+            onChange={(e) => setQrisExpirySeconds(e.target.value)}
+            className="w-full tabular-nums sm:w-40"
+          />
+        </HigSettingsRow>
+
+        <HigSettingsRow stacked>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={savingTenant}>
+              {savingTenant ? "Menyimpan..." : "Simpan Pengaturan Merchant"}
+            </Button>
+          </div>
+        </HigSettingsRow>
+      </HigSettingsSection>
+    </form>
+  );
+}
+
+export function MidtransSettingsForm({
+  initialPaymentConfig,
+}: {
+  initialPaymentConfig: {
+    environment: PaymentEnvironment;
+    merchantId: string;
+    serverKeyHint: string | null;
+    isEnabled: boolean;
+  };
+}) {
+  const [environment, setEnvironment] = useState<PaymentEnvironment>(
+    initialPaymentConfig.environment
+  );
+  const [merchantId, setMerchantId] = useState(initialPaymentConfig.merchantId);
+  const [serverKey, setServerKey] = useState("");
+  const [serverKeyHint, setServerKeyHint] = useState<string | null>(
+    initialPaymentConfig.serverKeyHint
+  );
+  const [isEnabled, setIsEnabled] = useState(initialPaymentConfig.isEnabled);
+  const [savingPayment, setSavingPayment] = useState(false);
+  const [testingPayment, setTestingPayment] = useState(false);
+
+  const [webhookUrl, setWebhookUrl] = useState("/api/webhooks/midtrans");
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setWebhookUrl(`${window.location.origin}/api/webhooks/midtrans`);
+  }, []);
+
   async function handleSavePayment(e: React.FormEvent) {
     e.preventDefault();
     setSavingPayment(true);
-    setPaymentMsg(null);
     try {
       const res = await fetch("/api/tenant/payment-config", {
         method: "POST",
@@ -129,15 +202,11 @@ export function SettingsForms({
         setServerKeyHint(json.config.serverKeyHint);
       }
       setServerKey("");
-      setPaymentMsg({
-        type: "ok",
-        text: "Konfigurasi Midtrans berhasil dienkripsi dan disimpan.",
-      });
+      const okMsg = "Konfigurasi Midtrans berhasil dienkripsi dan disimpan.";
+      showToast(okMsg, "success");
     } catch (err) {
-      setPaymentMsg({
-        type: "err",
-        text: err instanceof Error ? err.message : "Gagal menyimpan",
-      });
+      const msg = err instanceof Error ? err.message : "Gagal menyimpan";
+      showToast(msg, "error");
     } finally {
       setSavingPayment(false);
     }
@@ -145,7 +214,6 @@ export function SettingsForms({
 
   async function handleTestPayment() {
     setTestingPayment(true);
-    setPaymentMsg(null);
     try {
       const res = await fetch("/api/tenant/payment-config/test", {
         method: "POST",
@@ -165,16 +233,12 @@ export function SettingsForms({
           json.message || json.error || "Koneksi Midtrans gagal diverifikasi"
         );
       }
-      setPaymentMsg({
-        type: "ok",
-        text: json.message || "Koneksi Midtrans valid.",
-      });
+      const okMsg = json.message || "Koneksi Midtrans valid.";
+      showToast(okMsg, "success");
     } catch (err) {
-      setPaymentMsg({
-        type: "err",
-        text:
-          err instanceof Error ? err.message : "Gagal menguji koneksi Midtrans",
-      });
+      const msg =
+        err instanceof Error ? err.message : "Gagal menguji koneksi Midtrans";
+      showToast(msg, "error");
     } finally {
       setTestingPayment(false);
     }
@@ -184,105 +248,15 @@ export function SettingsForms({
     try {
       await navigator.clipboard.writeText(webhookUrl);
       setCopied(true);
+      showToast("Webhook URL disalin ke clipboard.", "success");
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard API unavailable or blocked by browser permissions
+      // Clipboard API unavailable
     }
   }
 
   return (
     <div className="space-y-6">
-      <form onSubmit={handleSaveTenant}>
-        <HigSettingsSection
-          title="Merchant & Harga Sesi"
-          footer="Harga di atas menjadi nominal resmi yang ditagihkan ke pelanggan."
-        >
-          <HigSettingsRow
-            icon={<Store className="h-4 w-4" />}
-            label="Nama Merchant"
-            htmlFor="merchantName"
-          >
-            <Input
-              id="merchantName"
-              required
-              value={merchantName}
-              onChange={(e) => setMerchantName(e.target.value)}
-              className="w-full sm:w-64"
-            />
-          </HigSettingsRow>
-
-          <HigSettingsRow
-            label="Harga per Sesi (IDR)"
-            description="Minimal Rp 1.000, kelipatan Rp 500"
-            htmlFor="defaultPriceIdr"
-          >
-            <Input
-              id="defaultPriceIdr"
-              type="number"
-              min={1000}
-              step={500}
-              required
-              value={defaultPriceIdr}
-              onChange={(e) => setDefaultPriceIdr(e.target.value)}
-              className="w-full tabular-nums sm:w-40"
-            />
-          </HigSettingsRow>
-
-          <HigSettingsRow
-            label="Harga Cetak Ulang (IDR)"
-            description="Opsional — kosongkan untuk ikut pengaturan kiosk"
-            htmlFor="reprintPriceIdr"
-          >
-            <Input
-              id="reprintPriceIdr"
-              type="number"
-              min={1000}
-              step={500}
-              placeholder="Contoh: 10000"
-              value={reprintPriceIdr}
-              onChange={(e) => setReprintPriceIdr(e.target.value)}
-              className="w-full tabular-nums sm:w-40"
-            />
-          </HigSettingsRow>
-
-          <HigSettingsRow
-            label="Batas Waktu Pembayaran (detik)"
-            description="Antara 60 hingga 3600 detik"
-            htmlFor="qrisExpirySeconds"
-          >
-            <Input
-              id="qrisExpirySeconds"
-              type="number"
-              min={60}
-              max={3600}
-              required
-              value={qrisExpirySeconds}
-              onChange={(e) => setQrisExpirySeconds(e.target.value)}
-              className="w-full tabular-nums sm:w-40"
-            />
-          </HigSettingsRow>
-
-          <HigSettingsRow stacked>
-            {tenantMsg && (
-              <div
-                className={
-                  tenantMsg.type === "ok"
-                    ? "alert alert-ok text-xs"
-                    : "alert alert-error text-xs"
-                }
-              >
-                {tenantMsg.text}
-              </div>
-            )}
-            <div className="flex justify-end">
-              <Button type="submit" disabled={savingTenant}>
-                {savingTenant ? "Menyimpan..." : "Simpan Pengaturan Merchant"}
-              </Button>
-            </div>
-          </HigSettingsRow>
-        </HigSettingsSection>
-      </form>
-
       <form onSubmit={handleSavePayment}>
         <HigSettingsSection
           title="Midtrans BYOK (Core API)"
@@ -353,17 +327,6 @@ export function SettingsForms({
           </HigSettingsRow>
 
           <HigSettingsRow stacked>
-            {paymentMsg && (
-              <div
-                className={
-                  paymentMsg.type === "ok"
-                    ? "alert alert-ok text-xs"
-                    : "alert alert-error text-xs"
-                }
-              >
-                {paymentMsg.text}
-              </div>
-            )}
             <div className="flex flex-wrap justify-end gap-2">
               <Button
                 type="button"
@@ -416,5 +379,169 @@ export function SettingsForms({
         </HigSettingsRow>
       </HigSettingsSection>
     </div>
+  );
+}
+
+export function AlertSettingsForm({
+  initialTenant,
+}: {
+  initialTenant: Tenant;
+}) {
+  const [alertsEnabled, setAlertsEnabled] = useState(
+    Boolean(initialTenant.alerts_enabled)
+  );
+  const [alertWebhookUrl, setAlertWebhookUrl] = useState(
+    initialTenant.alert_webhook_url ?? ""
+  );
+  const [alertTelegramChatId, setAlertTelegramChatId] = useState(
+    initialTenant.alert_telegram_chat_id ?? ""
+  );
+  const [alertLowPaperThreshold, setAlertLowPaperThreshold] = useState(
+    String(initialTenant.alert_low_paper_threshold ?? 15)
+  );
+  const [savingAlerts, setSavingAlerts] = useState(false);
+  const [testingAlerts, setTestingAlerts] = useState(false);
+
+  async function handleSaveAlerts(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingAlerts(true);
+    try {
+      const res = await fetch("/api/tenant/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          merchantName: initialTenant.merchant_name,
+          defaultPriceIdr: initialTenant.default_price_idr,
+          qrisExpirySeconds: initialTenant.qris_expiry_seconds,
+          alertsEnabled,
+          alertWebhookUrl: alertWebhookUrl.trim() || null,
+          alertTelegramChatId: alertTelegramChatId.trim() || null,
+          alertLowPaperThreshold: Number(alertLowPaperThreshold) || 15,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        throw new Error(json.error || "Gagal menyimpan pengaturan alert");
+      }
+      const okMsg = "Pengaturan notifikasi proaktif berhasil disimpan.";
+      showToast(okMsg, "success");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Gagal menyimpan";
+      showToast(msg, "error");
+    } finally {
+      setSavingAlerts(false);
+    }
+  }
+
+  async function handleTestAlert() {
+    setTestingAlerts(true);
+    try {
+      const res = await fetch("/api/tenant/alerts/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          alertWebhookUrl,
+          alertTelegramChatId,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Gagal mengirim notifikasi uji");
+      }
+      const okMsg = json.message || "Notifikasi uji berhasil dikirim.";
+      showToast(okMsg, "success");
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Gagal mengirim notifikasi uji";
+      showToast(msg, "error");
+    } finally {
+      setTestingAlerts(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSaveAlerts}>
+      <HigSettingsSection
+        title="Notifikasi & Alert Proaktif"
+        footer="Kirim peringatan otomatis saat kamera/printer bermasalah, kertas menipis, atau disk hampir penuh (cooldown 15 menit per mesin)."
+      >
+        <HigSettingsRow
+          icon={<Bell className="h-4 w-4" />}
+          label="Aktifkan Notifikasi Proaktif"
+          description="Kirim alert otomatis melalui webhook Telegram / Discord / Slack"
+        >
+          <HigSwitch
+            checked={alertsEnabled}
+            onChange={setAlertsEnabled}
+            ariaLabel="Aktifkan Notifikasi Proaktif"
+          />
+        </HigSettingsRow>
+
+        <HigSettingsRow
+          label="Webhook URL Alert"
+          description="Telegram Bot API, Discord, Slack, atau webhook kustom"
+          htmlFor="alertWebhookUrl"
+        >
+          <Input
+            id="alertWebhookUrl"
+            type="url"
+            placeholder="https://api.telegram.org/bot.../sendMessage"
+            value={alertWebhookUrl}
+            onChange={(e) => setAlertWebhookUrl(e.target.value)}
+            className="w-full sm:w-72"
+          />
+        </HigSettingsRow>
+
+        <HigSettingsRow
+          label="Telegram Chat ID"
+          description="Opsional — diisi jika memakai Telegram Bot API"
+          htmlFor="alertTelegramChatId"
+        >
+          <Input
+            id="alertTelegramChatId"
+            placeholder="-1001234567890"
+            value={alertTelegramChatId}
+            onChange={(e) => setAlertTelegramChatId(e.target.value)}
+            className="w-full sm:w-48"
+          />
+        </HigSettingsRow>
+
+        <HigSettingsRow
+          label="Batas Kertas Menipis (lembar)"
+          description="Antara 1 hingga 500 lembar"
+          htmlFor="alertLowPaperThreshold"
+        >
+          <Input
+            id="alertLowPaperThreshold"
+            type="number"
+            min={1}
+            max={500}
+            value={alertLowPaperThreshold}
+            onChange={(e) => setAlertLowPaperThreshold(e.target.value)}
+            className="w-full tabular-nums sm:w-32"
+          />
+        </HigSettingsRow>
+
+        <HigSettingsRow stacked>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={testingAlerts || savingAlerts}
+              onClick={handleTestAlert}
+            >
+              {testingAlerts ? "Mengirim..." : "Test Notifikasi"}
+            </Button>
+            <Button type="submit" disabled={savingAlerts || testingAlerts}>
+              {savingAlerts ? "Menyimpan..." : "Simpan Pengaturan Alert"}
+            </Button>
+          </div>
+        </HigSettingsRow>
+      </HigSettingsSection>
+    </form>
   );
 }

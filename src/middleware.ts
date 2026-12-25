@@ -10,7 +10,9 @@ const KIOSK_CORS_HEADERS: Record<string, string> = {
 
 function isKioskApiPath(pathname: string): boolean {
   return (
-    pathname.startsWith("/api/devices/") || pathname.startsWith("/api/qris/")
+    pathname.startsWith("/api/devices/") ||
+    pathname.startsWith("/api/qris/") ||
+    pathname.startsWith("/api/vouchers/")
   );
 }
 
@@ -99,5 +101,6 @@ export const config = {
     "/login",
     "/api/devices/:path*",
     "/api/qris/:path*",
+    "/api/vouchers/:path*",
   ],
 };

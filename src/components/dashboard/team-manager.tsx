@@ -8,6 +8,7 @@ import {
   HigSettingsSection,
 } from "@/components/ui/hig-settings";
 import { Input } from "@/components/ui/input";
+import { showToast } from "@/components/ui/toast";
 import { Trash2, UserPlus, Users } from "lucide-react";
 
 export interface TeamMemberItem {
@@ -31,17 +32,12 @@ export function TeamManager({
   const [role, setRole] = useState<TenantRole>("admin");
   const [busy, setBusy] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{
-    type: "ok" | "err";
-    text: string;
-  } | null>(null);
 
   const isOwner = currentRole === "owner";
 
   async function handleInvite(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setFeedback(null);
     try {
       const res = await fetch("/api/tenant/members", {
         method: "POST",
@@ -58,16 +54,12 @@ export function TeamManager({
       setMembers((prev) => [...prev, json.member!]);
       setEmail("");
       setRole("admin");
-      setFeedback({
-        type: "ok",
-        text: `${json.member.email} berhasil ditambahkan sebagai ${json.member.role}.`,
-      });
+      const okMsg = `${json.member.email} berhasil ditambahkan sebagai ${json.member.role}.`;
+      showToast(okMsg, "success");
     } catch (err) {
-      setFeedback({
-        type: "err",
-        text:
-          err instanceof Error ? err.message : "Gagal menambahkan anggota tim",
-      });
+      const msg =
+        err instanceof Error ? err.message : "Gagal menambahkan anggota tim";
+      showToast(msg, "error");
     } finally {
       setBusy(false);
     }
@@ -75,7 +67,6 @@ export function TeamManager({
 
   async function handleRemove(member: TeamMemberItem) {
     setRemovingId(member.userId);
-    setFeedback(null);
     try {
       const res = await fetch(`/api/tenant/members/${member.userId}`, {
         method: "DELETE",
@@ -85,15 +76,12 @@ export function TeamManager({
         throw new Error(json.error || "Gagal menghapus anggota");
       }
       setMembers((prev) => prev.filter((m) => m.userId !== member.userId));
-      setFeedback({
-        type: "ok",
-        text: `${member.email} dihapus dari tenant.`,
-      });
+      const okMsg = `${member.email} dihapus dari tenant.`;
+      showToast(okMsg, "success");
     } catch (err) {
-      setFeedback({
-        type: "err",
-        text: err instanceof Error ? err.message : "Gagal menghapus anggota",
-      });
+      const msg =
+        err instanceof Error ? err.message : "Gagal menghapus anggota";
+      showToast(msg, "error");
     } finally {
       setRemovingId(null);
     }
@@ -143,18 +131,6 @@ export function TeamManager({
 
       {isOwner && (
         <HigSettingsRow stacked>
-          {feedback && (
-            <div
-              className={
-                feedback.type === "ok"
-                  ? "alert alert-ok text-xs"
-                  : "alert alert-error text-xs"
-              }
-            >
-              {feedback.text}
-            </div>
-          )}
-
           <form
             onSubmit={handleInvite}
             className="flex flex-col gap-2 sm:flex-row sm:items-center"

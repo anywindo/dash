@@ -255,6 +255,231 @@
   .hig-switch.is-checked .hig-switch-thumb {
     transform: translateX(16px);
   }
+
+  /* Tactile Touch Interface (ported from ibooth_revamp) */
+  .touch-target {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .touch-filter-pill {
+    min-height: 48px;
+    height: 48px;
+    padding: 0 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 999px;
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--card));
+    color: hsl(var(--muted-foreground));
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+
+  .touch-filter-pill:hover {
+    background: hsl(var(--secondary));
+    color: hsl(var(--foreground));
+  }
+
+  .touch-filter-pill.is-active {
+    background: hsl(var(--primary));
+    border-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+  }
+
+  .touch-action-btn {
+    width: 100%;
+    min-height: 48px;
+    height: 48px;
+    padding: 0 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, filter 150ms ease, transform 120ms ease;
+  }
+
+  .touch-action-btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .touch-action-btn:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  .touch-action-btn:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  .touch-action-hero {
+    font-weight: 700;
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+  }
+
+  .touch-action-hero:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  .touch-action-secondary {
+    background: hsl(var(--secondary));
+    border: 1px solid hsl(var(--input));
+    color: hsl(var(--foreground));
+  }
+
+  .touch-action-secondary:hover:not(:disabled) {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: hsl(var(--primary));
+  }
+
+  .touch-action-danger {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--input));
+    color: hsl(var(--destructive));
+  }
+
+  .touch-action-danger:hover:not(:disabled) {
+    border-color: hsl(var(--destructive));
+    background: hsl(var(--err-bg));
+  }
+
+  .touch-toggle-row {
+    width: 100%;
+    min-height: 64px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-radius: 14px;
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--secondary));
+    color: hsl(var(--foreground));
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .touch-toggle-row:hover:not(:disabled) {
+    border-color: hsl(var(--input));
+  }
+
+  .touch-toggle-row:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .touch-toggle-row:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  .touch-switch {
+    width: 52px;
+    height: 30px;
+    border-radius: 999px;
+    background: var(--line-strong);
+    padding: 3px;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    transition: background-color 150ms ease;
+  }
+
+  .touch-switch.on {
+    background: hsl(var(--primary));
+  }
+
+  .touch-switch-knob {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+    transition: transform 150ms ease;
+  }
+
+  .touch-switch.on .touch-switch-knob {
+    transform: translateX(22px);
+  }
+
+  .touch-stepper-btn {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    border: 1px solid hsl(var(--input));
+    background: hsl(var(--card));
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
+  }
+
+  .touch-stepper-btn:hover:not(:disabled) {
+    border-color: hsl(var(--primary));
+    color: hsl(var(--primary));
+  }
+
+  .touch-stepper-btn:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  .touch-stepper-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .touch-settings-card {
+    border: 1px solid hsl(var(--border));
+    border-radius: 12px;
+    background: hsl(var(--card));
+    overflow: hidden;
+  }
+
+  .touch-settings-trigger {
+    width: 100%;
+    min-height: 60px;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: transparent;
+    color: hsl(var(--foreground));
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 150ms ease;
+  }
+
+  .touch-settings-trigger:hover {
+    background: var(--accent-bg);
+  }
 }
 
 @media (max-width: 640px) {
@@ -265,6 +490,29 @@
   }
 }
 
+@keyframes toastSlideDown {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -20px);
+  }
+  5% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  95% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -20px);
+  }
+}
+
+.ibooth-toast {
+  animation: toastSlideDown 5s ease-in-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -272,5 +520,11 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .ibooth-toast {
+    animation: none !important;
+    opacity: 1;
+    transform: translate(-50%, 0);
   }
 }

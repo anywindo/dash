@@ -21,6 +21,10 @@ export async function PATCH(request: Request) {
       defaultPriceIdr?: number;
       reprintPriceIdr?: number | null;
       qrisExpirySeconds?: number;
+      alertsEnabled?: boolean;
+      alertWebhookUrl?: string | null;
+      alertTelegramChatId?: string | null;
+      alertLowPaperThreshold?: number;
     };
 
     const merchantName =
@@ -90,6 +94,40 @@ export async function PATCH(request: Request) {
       (reprintPriceValue !== null || "reprint_price_idr" in ctx.tenant)
     ) {
       updatePayload.reprint_price_idr = reprintPriceValue;
+    }
+
+    if (typeof body.alertsEnabled === "boolean") {
+      updatePayload.alerts_enabled = body.alertsEnabled;
+    }
+    if (body.alertWebhookUrl !== undefined) {
+      const cleanUrl =
+        typeof body.alertWebhookUrl === "string"
+          ? body.alertWebhookUrl.trim()
+          : "";
+      if (cleanUrl && !/^https?:\/\/.+/i.test(cleanUrl)) {
+        return NextResponse.json(
+          { error: "Webhook URL alert harus diawali https:// atau http://" },
+          { status: 400 }
+        );
+      }
+      updatePayload.alert_webhook_url = cleanUrl || null;
+    }
+    if (body.alertTelegramChatId !== undefined) {
+      const cleanChatId =
+        typeof body.alertTelegramChatId === "string"
+          ? body.alertTelegramChatId.trim()
+          : "";
+      updatePayload.alert_telegram_chat_id = cleanChatId || null;
+    }
+    if (body.alertLowPaperThreshold !== undefined) {
+      const threshold = Number(body.alertLowPaperThreshold);
+      if (!Number.isInteger(threshold) || threshold < 1 || threshold > 500) {
+        return NextResponse.json(
+          { error: "Batas kertas menipis harus antara 1 hingga 500 lembar" },
+          { status: 400 }
+        );
+      }
+      updatePayload.alert_low_paper_threshold = threshold;
     }
 
     const admin = createSupabaseAdminClient();

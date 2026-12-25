@@ -35,10 +35,11 @@ export default async function DevicesPage() {
     <HigSettingsPane>
       <HigSettingsHeader
         title="Perangkat Kiosk"
-        subtitle="Monitor status mesin, maintenance jarak jauh, sesi gratis darurat, dan pindah kepemilikan."
+        subtitle="Monitor perangkat keras, isi ulang roll kertas, dan kontrol maintenance jarak jauh."
       />
 
       <DevicesManager
+        key={ctx.tenant.id}
         tenantId={ctx.tenant.id}
         initialDevices={devicesRes.data ?? []}
         initialCommands={commandsRes.data ?? []}

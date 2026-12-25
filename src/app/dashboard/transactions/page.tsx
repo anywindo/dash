@@ -51,6 +51,7 @@ export default async function TransactionsPage() {
       />
 
       <TransactionList
+        key={ctx.tenant.id}
         tenantId={ctx.tenant.id}
         initialTransactions={txRes.data ?? []}
         deviceNameById={deviceNameById}

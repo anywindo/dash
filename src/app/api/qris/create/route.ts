@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { authenticateKioskDevice } from "@/lib/apiAuth";
 import { decryptServerKey } from "@/lib/crypto";
+import { resolveEffectiveMaintenance } from "@/lib/deviceSchedule";
 import { chargeMidtransQris, generateOrderId } from "@/lib/midtrans";
 import { resolveQrisChargeAmount } from "@/lib/pricing";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { evaluateVoucher, normalizeVoucherCode } from "@/lib/vouchers";
 import type {
   TenantPaymentConfig,
   Transaction,
   TransactionType,
+  Voucher,
 } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -20,6 +23,7 @@ export async function POST(request: Request) {
       tenantId?: string;
       transactionType?: unknown;
       amountIdr?: unknown;
+      voucherCode?: string;
     };
 
     const auth = await authenticateKioskDevice(
@@ -63,11 +67,19 @@ export async function POST(request: Request) {
       );
     }
 
-    if (auth.device.maintenance_mode) {
+    const effectiveMaintenance = resolveEffectiveMaintenance({
+      maintenanceMode: auth.device.maintenance_mode,
+      maintenanceMessage: auth.device.maintenance_message,
+      operatingHoursEnabled: auth.device.operating_hours_enabled,
+      openTime: auth.device.open_time,
+      closeTime: auth.device.close_time,
+    });
+
+    if (effectiveMaintenance.effectiveMaintenanceMode) {
       return NextResponse.json(
         {
           error:
-            auth.device.maintenance_message ||
+            effectiveMaintenance.effectiveMaintenanceMessage ||
             "Mesin sedang dalam mode maintenance",
           code: "MAINTENANCE_MODE",
         },
@@ -118,12 +130,58 @@ export async function POST(request: Request) {
       transactionType,
       defaultPriceIdr: auth.tenant.default_price_idr,
       tenantReprintPriceIdr: auth.tenant.reprint_price_idr,
+      devicePriceOverrideIdr: auth.device.price_override_idr,
+      deviceReprintPriceOverrideIdr: auth.device.reprint_price_override_idr,
       requestedAmountIdr: body.amountIdr,
     });
     if (!pricing.ok) {
       return NextResponse.json({ error: pricing.error }, { status: 400 });
     }
-    const amountIdr = pricing.amountIdr;
+    let amountIdr = pricing.amountIdr;
+
+    let appliedVoucher: Voucher | null = null;
+    if (
+      transactionType === "session" &&
+      typeof body.voucherCode === "string" &&
+      body.voucherCode.trim()
+    ) {
+      const normalizedCode = normalizeVoucherCode(body.voucherCode);
+      const { data: voucher } = await auth.admin
+        .from("vouchers")
+        .select("*")
+        .eq("tenant_id", auth.tenant.id)
+        .eq("code", normalizedCode)
+        .maybeSingle<Voucher>();
+
+      if (!voucher) {
+        return NextResponse.json(
+          { error: "Kode voucher tidak ditemukan" },
+          { status: 404 }
+        );
+      }
+
+      const evaluation = evaluateVoucher({
+        voucher,
+        baseAmountIdr: amountIdr,
+        deviceUuid: auth.device.id,
+      });
+      if (!evaluation.ok) {
+        return NextResponse.json({ error: evaluation.error }, { status: 400 });
+      }
+      if (evaluation.isFree) {
+        return NextResponse.json(
+          {
+            error:
+              "Voucher gratis tidak memerlukan QRIS; gunakan endpoint redeem",
+            code: "VOUCHER_IS_FREE",
+          },
+          { status: 400 }
+        );
+      }
+
+      amountIdr = evaluation.finalAmountIdr;
+      appliedVoucher = voucher;
+    }
 
     const orderId = generateOrderId(auth.tenant.id);
     const isReprint = transactionType === "reprint";
@@ -163,6 +221,14 @@ export async function POST(request: Request) {
         { error: txErr?.message || "Gagal menyimpan transaksi QRIS" },
         { status: 500 }
       );
+    }
+
+    if (appliedVoucher) {
+      await auth.admin
+        .from("vouchers")
+        .update({ used_count: appliedVoucher.used_count + 1 })
+        .eq("id", appliedVoucher.id)
+        .eq("used_count", appliedVoucher.used_count);
     }
 
     return NextResponse.json(

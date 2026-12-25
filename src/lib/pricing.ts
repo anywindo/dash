@@ -8,10 +8,27 @@ export function resolveQrisChargeAmount(params: {
   transactionType: TransactionType;
   defaultPriceIdr: number;
   tenantReprintPriceIdr?: number | null;
+  devicePriceOverrideIdr?: number | null;
+  deviceReprintPriceOverrideIdr?: number | null;
   requestedAmountIdr?: unknown;
 }): PricingResolution {
   if (params.transactionType === "session") {
+    if (
+      typeof params.devicePriceOverrideIdr === "number" &&
+      Number.isInteger(params.devicePriceOverrideIdr) &&
+      params.devicePriceOverrideIdr >= 1000
+    ) {
+      return { ok: true, amountIdr: params.devicePriceOverrideIdr };
+    }
     return { ok: true, amountIdr: params.defaultPriceIdr };
+  }
+
+  if (
+    typeof params.deviceReprintPriceOverrideIdr === "number" &&
+    Number.isInteger(params.deviceReprintPriceOverrideIdr) &&
+    params.deviceReprintPriceOverrideIdr >= 1000
+  ) {
+    return { ok: true, amountIdr: params.deviceReprintPriceOverrideIdr };
   }
 
   if (

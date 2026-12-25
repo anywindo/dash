@@ -15,26 +15,25 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { showToast } from "@/components/ui/toast";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    setMessage(null);
 
     if (password.length < 6) {
-      setError("Password minimal 6 karakter.");
+      const msg = "Password minimal 6 karakter.";
+      showToast(msg, "error");
       return;
     }
     if (password !== confirmPassword) {
-      setError("Konfirmasi password tidak cocok.");
+      const msg = "Konfirmasi password tidak cocok.";
+      showToast(msg, "error");
       return;
     }
 
@@ -44,13 +43,14 @@ export default function ResetPasswordPage() {
       const { error: updateErr } = await supabase.auth.updateUser({ password });
       if (updateErr) throw updateErr;
 
-      setMessage("Password berhasil diperbarui. Mengalihkan ke dashboard...");
+      const okMsg = "Password berhasil diperbarui. Mengalihkan ke dashboard...";
+      showToast(okMsg, "success");
       router.push("/dashboard");
       router.refresh();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Gagal memperbarui password"
-      );
+      const msg =
+        err instanceof Error ? err.message : "Gagal memperbarui password";
+      showToast(msg, "error");
     } finally {
       setLoading(false);
     }
@@ -108,14 +108,6 @@ export default function ResetPasswordPage() {
                   onChange={(e) => setConfirmPassword(e.target.value)}
                 />
               </div>
-
-              {error && (
-                <div className="alert alert-error text-xs">{error}</div>
-              )}
-
-              {message && (
-                <div className="alert alert-ok text-xs">{message}</div>
-              )}
 
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? "Menyimpan..." : "Simpan Password Baru"}
