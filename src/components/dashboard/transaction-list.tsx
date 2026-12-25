@@ -133,10 +133,10 @@ export function TransactionList({
               key={item.value}
               type="button"
               onClick={() => setStatusFilter(item.value)}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                 statusFilter === item.value
                   ? "bg-primary text-primary-foreground"
-                  : "border bg-white text-muted-foreground hover:bg-muted"
+                  : "border border-border bg-card text-muted-foreground hover:bg-secondary"
               }`}
             >
               {item.label}

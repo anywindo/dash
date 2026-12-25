@@ -194,8 +194,8 @@ export function DevicesManager({
         <div
           className={
             feedback.type === "ok"
-              ? "rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
-              : "rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              ? "alert alert-ok"
+              : "alert alert-error"
           }
         >
           {feedback.text}
@@ -233,7 +233,7 @@ export function DevicesManager({
                       <div className="flex items-center gap-2">
                         <span
                           className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                            online ? "bg-emerald-500" : "bg-slate-300"
+                            online ? "bg-[hsl(var(--ok-fg))]" : "bg-input"
                           }`}
                         />
                         <CardTitle className="truncate text-base">
@@ -259,14 +259,14 @@ export function DevicesManager({
 
                 <CardContent className="space-y-4">
                   <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="flex items-center gap-1.5 rounded-lg border bg-slate-50 px-2.5 py-2">
+                    <div className="flex items-center gap-1.5 rounded-[10px] border border-border bg-secondary px-2.5 py-2">
                       <Camera className="h-3.5 w-3.5 text-muted-foreground" />
                       <span>Kamera:</span>
                       <span className="font-semibold capitalize">
                         {device.camera_status}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 rounded-lg border bg-slate-50 px-2.5 py-2">
+                    <div className="flex items-center gap-1.5 rounded-[10px] border border-border bg-secondary px-2.5 py-2">
                       <Printer className="h-3.5 w-3.5 text-muted-foreground" />
                       <span>Printer:</span>
                       <span className="font-semibold capitalize">
@@ -275,7 +275,7 @@ export function DevicesManager({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs">
+                  <div className="flex items-center justify-between rounded-[10px] border border-border px-3 py-2 text-xs">
                     <div>
                       <span className="text-muted-foreground">
                         Estimasi Kertas:{" "}
@@ -305,7 +305,7 @@ export function DevicesManager({
                     </Button>
                   </div>
 
-                  <div className="flex items-center justify-between rounded-lg border px-3 py-2.5">
+                  <div className="flex items-center justify-between rounded-[10px] border border-border px-3 py-2.5">
                     <div className="flex items-center gap-2">
                       <Wrench className="h-4 w-4 text-muted-foreground" />
                       <div>

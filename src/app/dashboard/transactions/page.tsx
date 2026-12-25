@@ -34,7 +34,7 @@ export default async function TransactionsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">Log Transaksi QRIS</h1>
+        <h1 className="text-2xl font-extrabold tracking-[-0.03em]">Log Transaksi QRIS</h1>
         <p className="text-sm text-muted-foreground">
           Verifikasi cepat status pembayaran pelanggan berdasarkan Order ID.
         </p>

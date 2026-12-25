@@ -21,7 +21,7 @@ export default async function DevicesPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">Perangkat Kiosk</h1>
+        <h1 className="text-2xl font-extrabold tracking-[-0.03em]">Perangkat Kiosk</h1>
         <p className="text-sm text-muted-foreground">
           Monitor status mesin, maintenance jarak jauh, sesi gratis darurat,
           dan pindah kepemilikan.

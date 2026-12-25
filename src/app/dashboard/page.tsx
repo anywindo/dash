@@ -77,7 +77,7 @@ export default async function DashboardOverviewPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Ringkasan Operasional</h1>
+          <h1 className="text-2xl font-extrabold tracking-[-0.03em]">Ringkasan Operasional</h1>
           <p className="text-sm text-muted-foreground">
             Harga sesi aktif:{" "}
             <span className="font-semibold text-foreground">
@@ -99,7 +99,7 @@ export default async function DashboardOverviewPage() {
             <MonitorSmartphone className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-3xl font-extrabold tracking-[-0.03em] tabular-nums">
               {onlineCount} / {devices.length}
             </div>
             <p className="text-xs text-muted-foreground">
@@ -114,7 +114,7 @@ export default async function DashboardOverviewPage() {
             <ReceiptText className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{paidToday.length}</div>
+            <div className="text-3xl font-extrabold tracking-[-0.03em] tabular-nums">{paidToday.length}</div>
             <p className="text-xs text-muted-foreground">Hari ini (WIB)</p>
           </CardContent>
         </Card>
@@ -125,7 +125,7 @@ export default async function DashboardOverviewPage() {
             <Wallet className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{formatIdr(revenueToday)}</div>
+            <div className="text-3xl font-extrabold tracking-[-0.03em] tabular-nums">{formatIdr(revenueToday)}</div>
             <p className="text-xs text-muted-foreground">Status QRIS paid</p>
           </CardContent>
         </Card>
@@ -137,7 +137,7 @@ export default async function DashboardOverviewPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           {!payCfg?.is_enabled && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <div className="alert alert-warn justify-between gap-2">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>
@@ -152,7 +152,7 @@ export default async function DashboardOverviewPage() {
           )}
 
           {maintenanceDevices.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <div className="alert alert-warn justify-between gap-2">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>
@@ -168,7 +168,7 @@ export default async function DashboardOverviewPage() {
           )}
 
           {inactiveLicenseDevices.length > 0 && (
-            <div className="flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+            <div className="alert alert-error">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span>
                 {inactiveLicenseDevices.length} perangkat memiliki lisensi tidak
@@ -178,7 +178,7 @@ export default async function DashboardOverviewPage() {
           )}
 
           {lowPaperDevices.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <div className="alert alert-warn justify-between gap-2">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>
@@ -202,7 +202,7 @@ export default async function DashboardOverviewPage() {
             maintenanceDevices.length === 0 &&
             inactiveLicenseDevices.length === 0 &&
             lowPaperDevices.length === 0 && (
-              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+              <div className="alert alert-ok">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
                   Semua sistem operasional normal dan siap menerima pembayaran

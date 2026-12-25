@@ -199,8 +199,8 @@ export function SettingsForms({
               <div
                 className={
                   tenantMsg.type === "ok"
-                    ? "rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-900"
-                    : "rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                    ? "alert alert-ok text-xs"
+                    : "alert alert-error text-xs"
                 }
               >
                 {tenantMsg.text}
@@ -234,10 +234,10 @@ export function SettingsForms({
                     key={env}
                     type="button"
                     onClick={() => setEnvironment(env)}
-                    className={`rounded-lg border px-3 py-2 text-sm font-medium capitalize transition-colors ${
+                    className={`rounded-[10px] border px-3 py-2 text-sm font-semibold capitalize transition-colors ${
                       environment === env
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "bg-white text-foreground hover:bg-muted"
+                        ? "border-transparent bg-primary text-primary-foreground"
+                        : "border-border bg-card text-foreground hover:bg-secondary"
                     }`}
                   >
                     {env}
@@ -279,7 +279,7 @@ export function SettingsForms({
               />
             </div>
 
-            <div className="flex items-center justify-between rounded-lg border px-3 py-2.5">
+            <div className="flex items-center justify-between rounded-[10px] border border-border px-3 py-2.5">
               <div>
                 <p className="text-sm font-medium">Aktifkan Pembayaran QRIS</p>
                 <p className="text-xs text-muted-foreground">
@@ -293,8 +293,8 @@ export function SettingsForms({
               <div
                 className={
                   paymentMsg.type === "ok"
-                    ? "rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-900"
-                    : "rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                    ? "alert alert-ok text-xs"
+                    : "alert alert-error text-xs"
                 }
               >
                 {paymentMsg.text}
@@ -329,7 +329,7 @@ export function SettingsForms({
           >
             {copied ? (
               <>
-                <Check className="h-4 w-4 text-emerald-600" />
+                <Check className="h-4 w-4 text-[hsl(var(--ok-fg))]" />
                 Tersalin
               </>
             ) : (
