@@ -4,15 +4,8 @@ import { useEffect, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isDeviceOnline } from "@/lib/utils";
 import type { CommandType, KioskDevice } from "@/types/database";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -21,14 +14,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { HigSettingsRow, HigSwitch } from "@/components/ui/hig-settings";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import {
   Camera,
   Gift,
   LogOut,
-  MonitorSmartphone,
+  Pencil,
   Printer,
   RotateCcw,
   Trash2,
@@ -193,9 +186,7 @@ export function DevicesManager({
       {feedback && (
         <div
           className={
-            feedback.type === "ok"
-              ? "alert alert-ok"
-              : "alert alert-error"
+            feedback.type === "ok" ? "alert alert-ok" : "alert alert-error"
           }
         >
           {feedback.text}
@@ -205,8 +196,7 @@ export function DevicesManager({
       {devices.length === 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <MonitorSmartphone className="h-5 w-5" />
+            <CardTitle className="text-base">
               Belum Ada Perangkat Kiosk Terdaftar
             </CardTitle>
             <CardDescription>
@@ -226,71 +216,92 @@ export function DevicesManager({
                 : null;
 
             return (
-              <Card key={device.id} className="flex flex-col justify-between">
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                            online ? "bg-[hsl(var(--ok-fg))]" : "bg-input"
-                          }`}
-                        />
-                        <CardTitle className="truncate text-base">
-                          {device.device_name}
-                        </CardTitle>
-                      </div>
-                      <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
-                        {device.device_id}
-                      </p>
+              <div key={device.id} className="hig-group flex flex-col">
+                <div className="flex items-start justify-between gap-2 border-b border-border px-4 py-3.5">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                          online ? "bg-[hsl(var(--ok-fg))]" : "bg-input"
+                        }`}
+                      />
+                      <h2 className="truncate text-[15px] font-bold tracking-tight text-foreground">
+                        {device.device_name}
+                      </h2>
                     </div>
+                    <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
+                      {device.device_id}
+                    </p>
+                  </div>
 
-                    <Badge
-                      variant={
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span
+                      className={`text-xs font-semibold capitalize ${
                         device.license_status === "active"
-                          ? "success"
-                          : "destructive"
-                      }
+                          ? "text-[hsl(var(--ok-fg))]"
+                          : "text-destructive"
+                      }`}
                     >
-                      Lisensi: {device.license_status}
-                    </Badge>
-                  </div>
-                </CardHeader>
-
-                <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="flex items-center gap-1.5 rounded-[10px] border border-border bg-secondary px-2.5 py-2">
-                      <Camera className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span>Kamera:</span>
-                      <span className="font-semibold capitalize">
-                        {device.camera_status}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 rounded-[10px] border border-border bg-secondary px-2.5 py-2">
-                      <Printer className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span>Printer:</span>
-                      <span className="font-semibold capitalize">
-                        {device.printer_status}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between rounded-[10px] border border-border px-3 py-2 text-xs">
-                    <div>
-                      <span className="text-muted-foreground">
-                        Estimasi Kertas:{" "}
-                      </span>
-                      <span className="font-semibold">
-                        {remainingPaper !== null
-                          ? `Sisa ~${remainingPaper} / ${device.paper_capacity} lbr`
-                          : `${device.print_count} cetak (kapasitas belum diatur)`}
-                      </span>
-                    </div>
+                      {device.license_status}
+                    </span>
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-7 px-2 text-xs"
+                      className="h-8 px-2 text-xs"
+                      disabled={busyId === device.id}
+                      onClick={() => {
+                        setEditDevice(device);
+                        setEditName(device.device_name);
+                        setEditPaperCapacity(String(device.paper_capacity));
+                        setEditMaintMsg(device.maintenance_message ?? "");
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex-1">
+                  <HigSettingsRow label="Perangkat Keras">
+                    <div className="flex flex-wrap items-center gap-3 text-xs">
+                      <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <Camera className="h-3.5 w-3.5" />
+                        Kamera:
+                        <strong className="font-semibold capitalize text-foreground">
+                          {device.camera_status}
+                        </strong>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <Printer className="h-3.5 w-3.5" />
+                        Printer:
+                        <strong className="font-semibold capitalize text-foreground">
+                          {device.printer_status}
+                        </strong>
+                      </span>
+                    </div>
+                  </HigSettingsRow>
+
+                  <HigSettingsRow
+                    label="Estimasi Kertas"
+                    description={
+                      remainingPaper !== null ? (
+                        <span className="tabular-nums">
+                          Sisa ~{remainingPaper} / {device.paper_capacity} lbr
+                        </span>
+                      ) : (
+                        <span className="tabular-nums">
+                          {device.print_count} cetak (kapasitas belum diatur)
+                        </span>
+                      )
+                    }
+                  >
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 px-2.5 text-xs"
                       disabled={busyId === device.id}
                       onClick={() =>
                         patchDevice(
@@ -303,22 +314,18 @@ export function DevicesManager({
                       <RotateCcw className="h-3.5 w-3.5" />
                       Reset
                     </Button>
-                  </div>
+                  </HigSettingsRow>
 
-                  <div className="flex items-center justify-between rounded-[10px] border border-border px-3 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <Wrench className="h-4 w-4 text-muted-foreground" />
-                      <div>
-                        <p className="text-sm font-medium">Mode Maintenance</p>
-                        <p className="text-xs text-muted-foreground">
-                          Kunci layar kiosk sementara
-                        </p>
-                      </div>
-                    </div>
-                    <Switch
+                  <HigSettingsRow
+                    icon={<Wrench className="h-4 w-4" />}
+                    label="Mode Maintenance"
+                    description="Kunci layar kiosk sementara"
+                  >
+                    <HigSwitch
                       checked={device.maintenance_mode}
                       disabled={busyId === device.id}
-                      onCheckedChange={(checked) =>
+                      ariaLabel={`Mode Maintenance ${device.device_name}`}
+                      onChange={(checked) =>
                         patchDevice(
                           device.id,
                           { maintenanceMode: checked },
@@ -328,34 +335,24 @@ export function DevicesManager({
                         )
                       }
                     />
-                  </div>
+                  </HigSettingsRow>
+                </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      type="button"
-                      variant="default"
-                      size="sm"
-                      disabled={busyId === device.id}
-                      onClick={() =>
-                        setConfirmAction({ type: "grant_free_session", device })
-                      }
-                    >
-                      <Gift className="h-4 w-4" />1 Sesi Gratis
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={busyId === device.id}
-                      onClick={() => {
-                        setEditDevice(device);
-                        setEditName(device.device_name);
-                        setEditPaperCapacity(String(device.paper_capacity));
-                        setEditMaintMsg(device.maintenance_message ?? "");
-                      }}
-                    >
-                      Edit Info
-                    </Button>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/60 px-4 py-3">
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    disabled={busyId === device.id}
+                    onClick={() =>
+                      setConfirmAction({ type: "grant_free_session", device })
+                    }
+                  >
+                    <Gift className="h-4 w-4" />
+                    1 Sesi Gratis
+                  </Button>
+
+                  <div className="flex items-center gap-2">
                     <Button
                       type="button"
                       variant="outline"
@@ -370,7 +367,7 @@ export function DevicesManager({
                     </Button>
                     <Button
                       type="button"
-                      variant="destructive"
+                      variant="dangerOutline"
                       size="sm"
                       disabled={busyId === device.id}
                       onClick={() =>
@@ -381,17 +378,17 @@ export function DevicesManager({
                       Unbind
                     </Button>
                   </div>
+                </div>
 
-                  <p className="text-[11px] text-muted-foreground">
-                    Terakhir aktif:{" "}
-                    {device.last_seen_at
-                      ? new Date(device.last_seen_at).toLocaleString("id-ID", {
-                          timeZone: "Asia/Jakarta",
-                        })
-                      : "Belum pernah heartbeat"}
-                  </p>
-                </CardContent>
-              </Card>
+                <div className="border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
+                  Terakhir aktif:{" "}
+                  {device.last_seen_at
+                    ? new Date(device.last_seen_at).toLocaleString("id-ID", {
+                        timeZone: "Asia/Jakarta",
+                      })
+                    : "Belum pernah heartbeat"}
+                </div>
+              </div>
             );
           })}
         </div>
@@ -414,7 +411,7 @@ export function DevicesManager({
             </DialogTitle>
             <DialogDescription>
               {confirmAction?.type === "grant_free_session" &&
-                `Mesin ${confirmAction.device.device_name} akan langsung membuka 1 sesi foto tanpa pembayaran QRIS.`}
+                `Mesin ${confirmAction.device.device_name} akan langsung membuka 1 sesi foto tanpa pembayaran.`}
               {confirmAction?.type === "force_logout" &&
                 `Sesi akun tenant di mesin ${confirmAction.device.device_name} akan dipaksa keluar.`}
               {confirmAction?.type === "unbind" &&

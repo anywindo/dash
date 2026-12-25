@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { formatIdr } from "@/lib/utils";
 import type { Transaction, TransactionStatus } from "@/types/database";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -27,19 +26,17 @@ const STATUS_FILTERS: Array<{ value: "all" | TransactionStatus; label: string }>
     { value: "cancelled", label: "Cancelled" },
   ];
 
-function statusVariant(
-  status: TransactionStatus
-): "success" | "warning" | "destructive" | "secondary" {
+function statusTextClass(status: TransactionStatus): string {
   switch (status) {
     case "paid":
-      return "success";
+      return "text-[hsl(var(--ok-fg))]";
     case "pending":
-      return "warning";
+      return "text-[hsl(var(--warn-fg))]";
     case "failed":
     case "cancelled":
-      return "destructive";
+      return "text-destructive";
     default:
-      return "secondary";
+      return "text-muted-foreground";
   }
 }
 
@@ -114,6 +111,18 @@ export function TransactionList({
     });
   }, [transactions, query, statusFilter]);
 
+  const paidSummary = useMemo(() => {
+    let paidCount = 0;
+    let paidTotal = 0;
+    for (const tx of filtered) {
+      if (tx.status === "paid") {
+        paidCount += 1;
+        paidTotal += tx.amount_idr;
+      }
+    }
+    return { paidCount, paidTotal };
+  }, [filtered]);
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -133,10 +142,10 @@ export function TransactionList({
               key={item.value}
               type="button"
               onClick={() => setStatusFilter(item.value)}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 statusFilter === item.value
                   ? "bg-primary text-primary-foreground"
-                  : "border border-border bg-card text-muted-foreground hover:bg-secondary"
+                  : "border border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground"
               }`}
             >
               {item.label}
@@ -144,6 +153,11 @@ export function TransactionList({
           ))}
         </div>
       </div>
+
+      <p className="px-1 text-xs text-muted-foreground tabular-nums">
+        {filtered.length} transaksi · {paidSummary.paidCount} paid (
+        {formatIdr(paidSummary.paidTotal)})
+      </p>
 
       {filtered.length === 0 ? (
         <Card>
@@ -161,17 +175,21 @@ export function TransactionList({
                     <span className="truncate font-mono text-xs font-semibold">
                       {tx.order_id}
                     </span>
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-2">
                       {tx.transaction_type === "reprint" && (
-                        <Badge variant="warning">Cetak Ulang</Badge>
+                        <span className="text-xs font-semibold text-[hsl(var(--warn-fg))]">
+                          Cetak Ulang
+                        </span>
                       )}
-                      <Badge variant={statusVariant(tx.status)}>
+                      <span
+                        className={`text-xs font-semibold capitalize ${statusTextClass(tx.status)}`}
+                      >
                         {tx.status}
-                      </Badge>
+                      </span>
                     </div>
                   </div>
                   <div className="flex items-center justify-between text-sm">
-                    <span className="font-bold">
+                    <span className="font-bold tabular-nums">
                       {formatIdr(tx.amount_idr)}
                     </span>
                     <span className="text-xs text-muted-foreground">
@@ -180,7 +198,7 @@ export function TransactionList({
                         : "Perangkat dilepas"}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
                     <span>Dibuat: {formatWib(tx.created_at)}</span>
                     <span>Bayar: {formatWib(tx.paid_at)}</span>
                   </div>
@@ -189,14 +207,14 @@ export function TransactionList({
             ))}
           </div>
 
-          <Card className="hidden md:block">
+          <div className="hidden overflow-hidden rounded-[12px] border border-border bg-card md:block">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Order ID</TableHead>
                   <TableHead>Jenis</TableHead>
                   <TableHead>Perangkat</TableHead>
-                  <TableHead>Nominal</TableHead>
+                  <TableHead className="text-right">Nominal</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Dibuat (WIB)</TableHead>
                   <TableHead>Dibayar (WIB)</TableHead>
@@ -210,9 +228,13 @@ export function TransactionList({
                     </TableCell>
                     <TableCell>
                       {tx.transaction_type === "reprint" ? (
-                        <Badge variant="warning">Cetak Ulang</Badge>
+                        <span className="text-xs font-semibold text-[hsl(var(--warn-fg))]">
+                          Cetak Ulang
+                        </span>
                       ) : (
-                        <span className="text-xs text-muted-foreground">Sesi</span>
+                        <span className="text-xs text-muted-foreground">
+                          Sesi
+                        </span>
                       )}
                     </TableCell>
                     <TableCell className="text-sm">
@@ -220,25 +242,27 @@ export function TransactionList({
                         ? deviceNameById[tx.device_id] ?? "Kiosk"
                         : "Perangkat dilepas"}
                     </TableCell>
-                    <TableCell className="font-semibold">
+                    <TableCell className="text-right font-semibold tabular-nums">
                       {formatIdr(tx.amount_idr)}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={statusVariant(tx.status)}>
+                      <span
+                        className={`text-xs font-semibold capitalize ${statusTextClass(tx.status)}`}
+                      >
                         {tx.status}
-                      </Badge>
+                      </span>
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
+                    <TableCell className="text-xs text-muted-foreground tabular-nums">
                       {formatWib(tx.created_at)}
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
+                    <TableCell className="text-xs text-muted-foreground tabular-nums">
                       {formatWib(tx.paid_at)}
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-          </Card>
+          </div>
         </>
       )}
     </div>

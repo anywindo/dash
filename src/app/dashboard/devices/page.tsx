@@ -3,6 +3,10 @@ import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { KioskDevice } from "@/types/database";
 import { DevicesManager } from "@/components/dashboard/devices-manager";
+import {
+  HigSettingsHeader,
+  HigSettingsPane,
+} from "@/components/ui/hig-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -19,16 +23,13 @@ export default async function DevicesPage() {
     .returns<KioskDevice[]>();
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-[-0.03em]">Perangkat Kiosk</h1>
-        <p className="text-sm text-muted-foreground">
-          Monitor status mesin, maintenance jarak jauh, sesi gratis darurat,
-          dan pindah kepemilikan.
-        </p>
-      </div>
+    <HigSettingsPane>
+      <HigSettingsHeader
+        title="Perangkat Kiosk"
+        subtitle="Monitor status mesin, maintenance jarak jauh, sesi gratis darurat, dan pindah kepemilikan."
+      />
 
       <DevicesManager tenantId={ctx.tenant.id} initialDevices={devices ?? []} />
-    </div>
+    </HigSettingsPane>
   );
 }

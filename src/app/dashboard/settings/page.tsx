@@ -3,6 +3,10 @@ import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { TenantPaymentConfig } from "@/types/database";
 import { SettingsForms } from "@/components/dashboard/settings-forms";
+import {
+  HigSettingsHeader,
+  HigSettingsPane,
+} from "@/components/ui/hig-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -23,13 +27,11 @@ export default async function SettingsPage() {
     >();
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-[-0.03em]">Pengaturan</h1>
-        <p className="text-sm text-muted-foreground">
-          Konfigurasi harga sesi, kredensial Midtrans BYOK, dan URL webhook.
-        </p>
-      </div>
+    <HigSettingsPane>
+      <HigSettingsHeader
+        title="Pengaturan"
+        subtitle="Konfigurasi harga sesi, kredensial Midtrans BYOK, dan URL webhook."
+      />
 
       <SettingsForms
         initialTenant={ctx.tenant}
@@ -40,6 +42,6 @@ export default async function SettingsPage() {
           isEnabled: cfg?.is_enabled ?? false,
         }}
       />
-    </div>
+    </HigSettingsPane>
   );
 }

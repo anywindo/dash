@@ -3,6 +3,10 @@ import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { KioskDevice, Transaction } from "@/types/database";
 import { TransactionList } from "@/components/dashboard/transaction-list";
+import {
+  HigSettingsHeader,
+  HigSettingsPane,
+} from "@/components/ui/hig-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -32,19 +36,17 @@ export default async function TransactionsPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-[-0.03em]">Log Transaksi QRIS</h1>
-        <p className="text-sm text-muted-foreground">
-          Verifikasi cepat status pembayaran pelanggan berdasarkan Order ID.
-        </p>
-      </div>
+    <HigSettingsPane>
+      <HigSettingsHeader
+        title="Log Transaksi"
+        subtitle="Verifikasi cepat status pembayaran pelanggan berdasarkan Order ID."
+      />
 
       <TransactionList
         tenantId={ctx.tenant.id}
         initialTransactions={txRes.data ?? []}
         deviceNameById={deviceNameById}
       />
-    </div>
+    </HigSettingsPane>
   );
 }

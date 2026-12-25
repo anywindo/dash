@@ -4,15 +4,12 @@ import { useEffect, useState } from "react";
 import type { PaymentEnvironment, Tenant } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  HigSegmented,
+  HigSettingsRow,
+  HigSettingsSection,
+  HigSwitch,
+} from "@/components/ui/hig-settings";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Check, Copy, KeyRound, Store, Webhook } from "lucide-react";
 
 export function SettingsForms({
@@ -141,60 +138,61 @@ export function SettingsForms({
   }
 
   return (
-    <div className="space-y-5">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Store className="h-4 w-4" />
-            Merchant &amp; Harga Sesi
-          </CardTitle>
-          <CardDescription>
-            Harga di bawah ini menjadi nominal resmi QRIS yang ditagihkan ke
-            pelanggan.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSaveTenant} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="merchantName">Nama Merchant</Label>
-              <Input
-                id="merchantName"
-                required
-                value={merchantName}
-                onChange={(e) => setMerchantName(e.target.value)}
-              />
-            </div>
+    <div className="space-y-6">
+      <form onSubmit={handleSaveTenant}>
+        <HigSettingsSection
+          title="Merchant & Harga Sesi"
+          footer="Harga di atas menjadi nominal resmi yang ditagihkan ke pelanggan."
+        >
+          <HigSettingsRow
+            icon={<Store className="h-4 w-4" />}
+            label="Nama Merchant"
+            htmlFor="merchantName"
+          >
+            <Input
+              id="merchantName"
+              required
+              value={merchantName}
+              onChange={(e) => setMerchantName(e.target.value)}
+              className="w-full sm:w-64"
+            />
+          </HigSettingsRow>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="defaultPriceIdr">Harga per Sesi (IDR)</Label>
-                <Input
-                  id="defaultPriceIdr"
-                  type="number"
-                  min={1000}
-                  step={500}
-                  required
-                  value={defaultPriceIdr}
-                  onChange={(e) => setDefaultPriceIdr(e.target.value)}
-                />
-              </div>
+          <HigSettingsRow
+            label="Harga per Sesi (IDR)"
+            description="Minimal Rp 1.000, kelipatan Rp 500"
+            htmlFor="defaultPriceIdr"
+          >
+            <Input
+              id="defaultPriceIdr"
+              type="number"
+              min={1000}
+              step={500}
+              required
+              value={defaultPriceIdr}
+              onChange={(e) => setDefaultPriceIdr(e.target.value)}
+              className="w-full tabular-nums sm:w-40"
+            />
+          </HigSettingsRow>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="qrisExpirySeconds">
-                  Batas Waktu QRIS (detik)
-                </Label>
-                <Input
-                  id="qrisExpirySeconds"
-                  type="number"
-                  min={60}
-                  max={3600}
-                  required
-                  value={qrisExpirySeconds}
-                  onChange={(e) => setQrisExpirySeconds(e.target.value)}
-                />
-              </div>
-            </div>
+          <HigSettingsRow
+            label="Batas Waktu Pembayaran (detik)"
+            description="Antara 60 hingga 3600 detik"
+            htmlFor="qrisExpirySeconds"
+          >
+            <Input
+              id="qrisExpirySeconds"
+              type="number"
+              min={60}
+              max={3600}
+              required
+              value={qrisExpirySeconds}
+              onChange={(e) => setQrisExpirySeconds(e.target.value)}
+              className="w-full tabular-nums sm:w-40"
+            />
+          </HigSettingsRow>
 
+          <HigSettingsRow stacked>
             {tenantMsg && (
               <div
                 className={
@@ -206,89 +204,85 @@ export function SettingsForms({
                 {tenantMsg.text}
               </div>
             )}
-
-            <Button type="submit" disabled={savingTenant}>
-              {savingTenant ? "Menyimpan..." : "Simpan Pengaturan Merchant"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <KeyRound className="h-4 w-4" />
-            Midtrans BYOK (QRIS Core API)
-          </CardTitle>
-          <CardDescription>
-            Server Key dienkripsi AES-256-GCM di server dan bersifat write-only.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSavePayment} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label>Environment Midtrans</Label>
-              <div className="grid grid-cols-2 gap-2">
-                {(["sandbox", "production"] as const).map((env) => (
-                  <button
-                    key={env}
-                    type="button"
-                    onClick={() => setEnvironment(env)}
-                    className={`rounded-[10px] border px-3 py-2 text-sm font-semibold capitalize transition-colors ${
-                      environment === env
-                        ? "border-transparent bg-primary text-primary-foreground"
-                        : "border-border bg-card text-foreground hover:bg-secondary"
-                    }`}
-                  >
-                    {env}
-                  </button>
-                ))}
-              </div>
+            <div className="flex justify-end">
+              <Button type="submit" disabled={savingTenant}>
+                {savingTenant ? "Menyimpan..." : "Simpan Pengaturan Merchant"}
+              </Button>
             </div>
+          </HigSettingsRow>
+        </HigSettingsSection>
+      </form>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="merchantId">Merchant ID Midtrans (Opsional)</Label>
-              <Input
-                id="merchantId"
-                placeholder="G123456789"
-                value={merchantId}
-                onChange={(e) => setMerchantId(e.target.value)}
-              />
-            </div>
+      <form onSubmit={handleSavePayment}>
+        <HigSettingsSection
+          title="Midtrans BYOK (Core API)"
+          footer="Server Key dienkripsi AES-256-GCM di server dan bersifat write-only."
+        >
+          <HigSettingsRow
+            icon={<KeyRound className="h-4 w-4" />}
+            label="Environment Midtrans"
+          >
+            <HigSegmented
+              ariaLabel="Environment Midtrans"
+              value={environment}
+              onChange={setEnvironment}
+              options={[
+                { value: "sandbox", label: "Sandbox" },
+                { value: "production", label: "Production" },
+              ]}
+            />
+          </HigSettingsRow>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="serverKey">
-                Server Key Midtrans{" "}
-                {serverKeyHint && (
-                  <span className="font-normal text-muted-foreground">
-                    (Tersimpan: {serverKeyHint})
-                  </span>
-                )}
-              </Label>
-              <Input
-                id="serverKey"
-                type="password"
-                autoComplete="off"
-                placeholder={
-                  serverKeyHint
-                    ? "Kosongkan jika tidak ingin mengganti key"
-                    : "SB-Mid-server-... atau Mid-server-..."
-                }
-                value={serverKey}
-                onChange={(e) => setServerKey(e.target.value)}
-              />
-            </div>
+          <HigSettingsRow
+            label="Merchant ID Midtrans"
+            description="Opsional"
+            htmlFor="merchantId"
+          >
+            <Input
+              id="merchantId"
+              placeholder="G123456789"
+              value={merchantId}
+              onChange={(e) => setMerchantId(e.target.value)}
+              className="w-full sm:w-64"
+            />
+          </HigSettingsRow>
 
-            <div className="flex items-center justify-between rounded-[10px] border border-border px-3 py-2.5">
-              <div>
-                <p className="text-sm font-medium">Aktifkan Pembayaran QRIS</p>
-                <p className="text-xs text-muted-foreground">
-                  Izinkan mesin kiosk membuat QRIS dinamis
-                </p>
-              </div>
-              <Switch checked={isEnabled} onCheckedChange={setIsEnabled} />
-            </div>
+          <HigSettingsRow
+            label="Server Key Midtrans"
+            description={
+              serverKeyHint
+                ? `Tersimpan: ${serverKeyHint} — kosongkan jika tidak ingin mengganti`
+                : "SB-Mid-server-... atau Mid-server-..."
+            }
+            htmlFor="serverKey"
+          >
+            <Input
+              id="serverKey"
+              type="password"
+              autoComplete="off"
+              placeholder={
+                serverKeyHint
+                  ? "Kosongkan jika tetap"
+                  : "SB-Mid-server-... / Mid-server-..."
+              }
+              value={serverKey}
+              onChange={(e) => setServerKey(e.target.value)}
+              className="w-full sm:w-64"
+            />
+          </HigSettingsRow>
 
+          <HigSettingsRow
+            label="Aktifkan Pembayaran"
+            description="Izinkan mesin kiosk memproses pembayaran dinamis"
+          >
+            <HigSwitch
+              checked={isEnabled}
+              onChange={setIsEnabled}
+              ariaLabel="Aktifkan Pembayaran"
+            />
+          </HigSettingsRow>
+
+          <HigSettingsRow stacked>
             {paymentMsg && (
               <div
                 className={
@@ -300,47 +294,49 @@ export function SettingsForms({
                 {paymentMsg.text}
               </div>
             )}
+            <div className="flex justify-end">
+              <Button type="submit" disabled={savingPayment}>
+                {savingPayment
+                  ? "Mengenkripsi..."
+                  : "Simpan Konfigurasi Midtrans"}
+              </Button>
+            </div>
+          </HigSettingsRow>
+        </HigSettingsSection>
+      </form>
 
-            <Button type="submit" disabled={savingPayment}>
-              {savingPayment ? "Mengenkripsi..." : "Simpan Konfigurasi Midtrans"}
+      <HigSettingsSection
+        title="Webhook Notification URL"
+        footer="Tempel URL ini ke Dashboard Midtrans → Settings → Configuration → Payment Notification URL."
+      >
+        <HigSettingsRow
+          icon={<Webhook className="h-4 w-4" />}
+          label="Payment Notification URL"
+          stacked
+        >
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input readOnly value={webhookUrl} className="font-mono text-xs" />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={copyWebhookUrl}
+              className="shrink-0"
+            >
+              {copied ? (
+                <>
+                  <Check className="h-4 w-4 text-[hsl(var(--ok-fg))]" />
+                  Tersalin
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4" />
+                  Salin URL
+                </>
+              )}
             </Button>
-          </form>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Webhook className="h-4 w-4" />
-            Webhook Notification URL
-          </CardTitle>
-          <CardDescription>
-            Tempel URL ini ke Dashboard Midtrans → Settings → Configuration →
-            Payment Notification URL.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2 sm:flex-row">
-          <Input readOnly value={webhookUrl} className="font-mono text-xs" />
-          <Button
-            type="button"
-            variant="outline"
-            onClick={copyWebhookUrl}
-            className="shrink-0"
-          >
-            {copied ? (
-              <>
-                <Check className="h-4 w-4 text-[hsl(var(--ok-fg))]" />
-                Tersalin
-              </>
-            ) : (
-              <>
-                <Copy className="h-4 w-4" />
-                Salin URL
-              </>
-            )}
-          </Button>
-        </CardContent>
-      </Card>
+          </div>
+        </HigSettingsRow>
+      </HigSettingsSection>
     </div>
   );
 }

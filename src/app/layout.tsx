@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "iBooth Dash — Kontrol Kiosk & QRIS",
+  title: "iBooth Dash — Kontrol Kiosk & Pembayaran",
   description:
-    "Pusat kontrol operasional, lisensi perangkat, dan pembayaran QRIS BYOK untuk mesin photobooth iBooth.",
+    "Pusat kontrol operasional, lisensi perangkat, dan pembayaran Midtrans untuk mesin photobooth iBooth.",
   applicationName: "iBooth Dash",
   manifest: "/site.webmanifest",
   icons: {
@@ -41,6 +41,11 @@ export default function RootLayout({
         <link
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
+        />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("ibooth_dash_theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.dataset.theme=t;}catch(e){}})();`,
+          }}
         />
       </head>
       <body className="min-h-screen bg-background text-foreground antialiased">

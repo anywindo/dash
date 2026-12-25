@@ -11,8 +11,8 @@ import {
 } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import {
   Sidebar,
   SidebarGroup,
@@ -24,38 +24,30 @@ const NAV_ITEMS = [
   {
     href: "/dashboard",
     label: "Ringkasan",
-    description: "Status mesin & omzet hari ini",
     icon: LayoutDashboard,
   },
   {
     href: "/dashboard/devices",
     label: "Perangkat",
-    description: "Monitor, maintenance, lisensi",
     icon: MonitorSmartphone,
   },
   {
     href: "/dashboard/transactions",
     label: "Transaksi",
-    description: "Log pembayaran QRIS",
     icon: ReceiptText,
   },
   {
     href: "/dashboard/settings",
     label: "Pengaturan",
-    description: "Harga sesi & Midtrans BYOK",
     icon: Settings,
   },
 ];
 
 export function DashboardNavShell({
   merchantName,
-  role,
-  userEmail,
   children,
 }: {
   merchantName: string;
-  role: string;
-  userEmail: string;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -70,14 +62,21 @@ export function DashboardNavShell({
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="sticky top-0 z-30 border-b border-border bg-card">
-        <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+      <header className="sticky top-0 z-30 h-[60px] border-b border-border bg-card">
+        <div className="flex h-full items-center justify-between gap-3 px-4 md:px-0">
+          <div className="flex h-full min-w-0 items-center gap-3 md:w-[300px] md:shrink-0 md:border-r md:border-border md:px-5">
             <Link
               href="/dashboard"
               aria-label="iBooth Dash — Ringkasan"
-              className="flex shrink-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+              className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
             >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/favicon-96x96.png"
+                alt=""
+                aria-hidden="true"
+                className="h-[30px] w-[30px] rounded-[8px] object-contain"
+              />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/ibootlogo-cb.png"
@@ -91,24 +90,15 @@ export function DashboardNavShell({
                 className="hidden h-6 w-auto dark:block"
               />
             </Link>
-            <span className="hidden h-7 w-px bg-border sm:block" aria-hidden />
-            <span className="hidden rounded-[10px] border border-border bg-background px-3 py-1.5 text-sm font-bold tracking-tight sm:inline-flex">
-              Dash
-            </span>
           </div>
 
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <div className="hidden min-w-0 text-right sm:block">
-              <div className="flex items-center justify-end gap-2">
-                <span className="truncate text-sm font-bold tracking-tight">
-                  {merchantName}
-                </span>
-                <Badge variant="secondary">{role}</Badge>
-              </div>
-              <p className="truncate text-[11px] text-muted-foreground">
-                {userEmail}
-              </p>
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-3 md:px-6">
+            <div className="hidden min-w-0 items-center gap-2 sm:flex">
+              <span className="truncate text-sm font-bold tracking-tight text-foreground">
+                {merchantName}
+              </span>
             </div>
+            <ThemeToggle />
             <Button
               variant="outline"
               size="sm"
@@ -123,13 +113,13 @@ export function DashboardNavShell({
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <Sidebar className="sticky top-16 hidden h-[calc(100vh-4rem)] w-[300px] shrink-0 overflow-y-auto border-r border-border md:flex">
+        <Sidebar className="sticky top-[60px] hidden h-[calc(100vh-60px)] w-[300px] shrink-0 overflow-y-auto border-r border-border md:flex">
           <SidebarHeader
-            title="iBooth Dash"
-            description="Kontrol kiosk & pembayaran QRIS"
+            title="Dashboard"
+            description="Kontrol kiosk & pembayaran"
           />
 
-          <SidebarGroup title="Menu">
+          <SidebarGroup title="Menu" className="flex-1">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active =
@@ -141,35 +131,16 @@ export function DashboardNavShell({
                   key={item.href}
                   href={item.href}
                   title={item.label}
-                  description={item.description}
                   active={active}
                   icon={<Icon className="h-[18px] w-[18px]" />}
                 />
               );
             })}
           </SidebarGroup>
-
-          <SidebarGroup title="Akun">
-            <div className="rounded-[10px] border border-border bg-background px-3 py-2.5">
-              <p className="truncate text-sm font-semibold">{merchantName}</p>
-              <p className="truncate text-[11px] text-muted-foreground">
-                {userEmail}
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleLogout}
-              className="mt-1 w-full justify-start"
-            >
-              <LogOut className="h-4 w-4" />
-              Keluar dari akun
-            </Button>
-          </SidebarGroup>
         </Sidebar>
 
-        <main className="min-w-0 flex-1">
-          <div className="workspace-dots min-h-[calc(100vh-4rem)] px-4 py-6 pb-24 sm:px-8 sm:py-8 md:pb-8">
+        <main className="min-w-0 flex-1 bg-background">
+          <div className="min-h-[calc(100vh-60px)] px-4 py-6 pb-24 sm:px-8 sm:py-8 md:pb-8">
             <div className="mx-auto max-w-5xl">{children}</div>
           </div>
         </main>

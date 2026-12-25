@@ -15,11 +15,7 @@ export default async function DashboardLayout({
   }
 
   return (
-    <DashboardNavShell
-      merchantName={ctx.tenant.merchant_name}
-      role={ctx.role}
-      userEmail={ctx.user.email ?? ""}
-    >
+    <DashboardNavShell merchantName={ctx.tenant.merchant_name}>
       {children}
     </DashboardNavShell>
   );

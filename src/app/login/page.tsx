@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Check, MonitorSmartphone, QrCode, Wrench } from "lucide-react";
 
 const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
@@ -26,7 +27,7 @@ const HIGHLIGHTS = [
   },
   {
     icon: QrCode,
-    title: "QRIS dengan server key sendiri",
+    title: "Pembayaran dengan server key sendiri",
     body: "Server key Midtrans dienkripsi di server dan hanya bisa ditulis.",
   },
   {
@@ -196,7 +197,7 @@ export default function LoginPage() {
                 alt="iBooth"
                 className="h-9 w-auto"
               />
-              <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white/85">
+              <span className="text-xs font-bold uppercase tracking-wider text-white/75">
                 Dash
               </span>
             </div>
@@ -207,7 +208,7 @@ export default function LoginPage() {
                   Satu dashboard untuk semua mesin iBooth.
                 </h2>
                 <p className="max-w-[46ch] text-[15px] leading-relaxed text-white/75">
-                  Harga sesi, pembayaran QRIS, dan status perangkat kiosk dalam
+                  Harga sesi, pembayaran, dan status perangkat kiosk dalam
                   satu tempat.
                 </p>
               </div>
@@ -217,7 +218,7 @@ export default function LoginPage() {
                   const Icon = item.icon;
                   return (
                     <li key={item.title} className="flex gap-3">
-                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-white/15 bg-white/10">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center text-white/85">
                         <Icon className="h-4 w-4" aria-hidden="true" />
                       </span>
                       <div>
@@ -239,14 +240,24 @@ export default function LoginPage() {
         </aside>
 
         {/* Form panel */}
-        <section className="flex flex-col justify-center px-4 py-10 sm:px-8">
+        <section className="relative flex flex-col justify-center px-4 py-10 sm:px-8">
+          <div className="absolute right-4 top-4 sm:right-8 sm:top-6">
+            <ThemeToggle />
+          </div>
           <div className="mx-auto w-full max-w-md">
             <div className="mb-6 flex items-center gap-2.5 lg:hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/favicon-96x96.png"
+                alt=""
+                aria-hidden="true"
+                className="h-[30px] w-[30px] rounded-[8px] object-contain"
+              />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/ibootlogo-cb.png" alt="iBooth" className="h-6 w-auto dark:hidden" />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/ibootlogo-w.png" alt="iBooth" className="hidden h-6 w-auto dark:block" />
-              <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Dash
               </span>
             </div>
@@ -259,7 +270,7 @@ export default function LoginPage() {
               </h1>
               <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                 {mode === "login"
-                  ? "Pantau mesin photobooth, harga sesi, dan transaksi QRIS."
+                  ? "Pantau mesin photobooth, harga sesi, dan transaksi."
                   : "Buat akun pemilik untuk langsung menyiapkan tenant pertama."}
               </p>
             </div>
@@ -271,7 +282,7 @@ export default function LoginPage() {
                 </CardTitle>
                 <CardDescription>
                   {mode === "login"
-                    ? "Pantau mesin photobooth, harga sesi, dan transaksi QRIS."
+                    ? "Pantau mesin photobooth, harga sesi, dan transaksi."
                     : "Buat akun pemilik untuk langsung menyiapkan tenant pertama."}
                 </CardDescription>
               </CardHeader>
