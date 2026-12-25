@@ -94,6 +94,15 @@ export async function POST(request: Request) {
       } else {
         const trimmed = { ...body.hardwareConfig };
         delete trimmed.printerOptionsByName;
+        if (
+          trimmed.cameraTest &&
+          typeof trimmed.cameraTest === "object" &&
+          !Array.isArray(trimmed.cameraTest)
+        ) {
+          const { snapshotDataUrl: _snapshot, ...cameraTest } =
+            trimmed.cameraTest as Record<string, unknown>;
+          trimmed.cameraTest = cameraTest;
+        }
         if (JSON.stringify(trimmed).length <= 1_024_000) {
           updates.hardware_config = trimmed;
         }

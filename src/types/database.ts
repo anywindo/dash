@@ -13,7 +13,8 @@ export type CommandType =
   | "test_print"
   | "test_camera"
   | "unlock_settings"
-  | "update_hardware_settings";
+  | "update_hardware_settings"
+  | "sync_local_templates";
 
 export type VoucherDiscountType = "free" | "fixed" | "percent";
 
@@ -142,6 +143,15 @@ export interface DeviceBrandingOptions {
   mainUiAccentColor: string;
 }
 
+export interface DeviceLocalTemplateSummary {
+  id: string;
+  name: string;
+  presetId: string;
+  updatedAt: string | null;
+  managedByDash: boolean;
+  frameImageUrl?: string | null;
+}
+
 export interface DeviceHardwareConfig {
   cameras?: DeviceCameraOption[];
   cameraSettings?: {
@@ -159,6 +169,7 @@ export interface DeviceHardwareConfig {
   exportSettings?: DeviceExportSettings;
   kioskOptions?: DeviceKioskOptions;
   brandingOptions?: DeviceBrandingOptions;
+  localTemplates?: DeviceLocalTemplateSummary[];
 }
 
 export interface KioskDevice {
@@ -278,4 +289,83 @@ export interface DeviceUsageLog {
   summary: string;
   metadata: Record<string, unknown>;
   created_at: string;
+}
+
+export interface SharedOutput {
+  id: string;
+  tenant_id: string;
+  device_id: string | null;
+  session_id: string;
+  template_name: string;
+  share_url: string;
+  manifest_url: string | null;
+  strip_url: string | null;
+  live_video_url: string | null;
+  live_reel_url: string | null;
+  loop_gif_url: string | null;
+  photo_urls: string[];
+  r2_keys: string[];
+  total_size_bytes: number;
+  expires_at: string;
+  created_at: string;
+}
+
+export interface TemplateSlot {
+  id: string;
+  name?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius?: number;
+  rotation?: number;
+  [key: string]: unknown;
+}
+
+export type TemplateSyncMode = "all" | "selected" | "none";
+
+export interface TenantTemplate {
+  id: string;
+  tenant_id: string;
+  created_by: string | null;
+  name: string;
+  description: string;
+  preset_id: string;
+  dpi: number;
+  width: number;
+  height: number;
+  bleed: number;
+  background_color: string;
+  slots: TemplateSlot[];
+  layers: Record<string, unknown>[];
+  frame_image_url: string | null;
+  tags: string[];
+  theme: string;
+  color_style: string;
+  is_active: boolean;
+  sync_mode: TemplateSyncMode;
+  target_device_ids: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CloudTemplate {
+  id: string;
+  owner_id: string;
+  name: string;
+  description: string | null;
+  preset_id: string;
+  dpi: number;
+  width: number;
+  height: number;
+  slots: TemplateSlot[];
+  frame_image_url: string | null;
+  tags: string[] | null;
+  theme: string | null;
+  color_style: string | null;
+  usage_count?: number;
+  likes_count?: number;
+  average_rating?: number | null;
+  created_at: string;
+  updated_at: string;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Check,
@@ -81,6 +81,28 @@ function mergeBrandingOptions(device?: KioskDevice | null): DeviceBrandingOption
   };
 }
 
+function sameBrandingOptions(
+  left: DeviceBrandingOptions,
+  right: DeviceBrandingOptions
+): boolean {
+  return (Object.keys(DEFAULT_BRANDING_OPTIONS) as Array<keyof DeviceBrandingOptions>).every(
+    (key) => {
+      if (key === "welcomeOverlayOpacity") {
+        return Number(left[key]) === Number(right[key]);
+      }
+      if (
+        key === "welcomeBackgroundColor" ||
+        key === "welcomeAccentColor" ||
+        key === "welcomeTextColor" ||
+        key === "mainUiAccentColor"
+      ) {
+        return String(left[key] ?? "").toLowerCase() === String(right[key] ?? "").toLowerCase();
+      }
+      return left[key] === right[key];
+    }
+  );
+}
+
 async function compressImageFile(
   file: File,
   {
@@ -143,6 +165,7 @@ export function KioskBrandingManager({
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const pendingSaveRef = useRef<DeviceBrandingOptions | null>(null);
 
   const selectedDevice = useMemo(
     () => devices.find((d) => d.id === selectedDeviceId) ?? devices[0] ?? null,
@@ -187,10 +210,17 @@ export function KioskBrandingManager({
 
   useEffect(() => {
     if (!selectedDevice || isDirty) return;
-    setDraft(mergeBrandingOptions(selectedDevice));
+    const incoming = mergeBrandingOptions(selectedDevice);
+    // After save, ignore the previous kiosk snapshot until the device reports the saved branding
+    if (pendingSaveRef.current) {
+      if (!sameBrandingOptions(incoming, pendingSaveRef.current)) return;
+      pendingSaveRef.current = null;
+    }
+    setDraft(incoming);
   }, [selectedDevice, isDirty]);
 
   function handleSelectDevice(nextId: string) {
+    pendingSaveRef.current = null;
     setSelectedDeviceId(nextId);
     const nextDev = devices.find((d) => d.id === nextId) ?? null;
     setDraft(mergeBrandingOptions(nextDev));
@@ -291,7 +321,12 @@ export function KioskBrandingManager({
         draft,
         `Branding & Sambutan dikirim ke ${selectedDevice.device_name}.`
       );
-      if (ok) setIsDirty(false);
+      if (ok) {
+        pendingSaveRef.current = mergeBrandingOptions({
+          hardware_config: { brandingOptions: draft },
+        } as KioskDevice);
+        setIsDirty(false);
+      }
     } finally {
       setIsSaving(false);
     }
@@ -310,7 +345,12 @@ export function KioskBrandingManager({
         draft,
         `Branding & Sambutan dikirim ke ${onlineDevices.length} perangkat online.`
       );
-      if (ok) setIsDirty(false);
+      if (ok) {
+        pendingSaveRef.current = mergeBrandingOptions({
+          hardware_config: { brandingOptions: draft },
+        } as KioskDevice);
+        setIsDirty(false);
+      }
     } finally {
       setIsSaving(false);
     }
@@ -816,6 +856,7 @@ export function KioskBrandingManager({
               size="sm"
               disabled={isSaving}
               onClick={() => {
+                pendingSaveRef.current = null;
                 setDraft(mergeBrandingOptions(selectedDevice));
                 setIsDirty(false);
               }}

@@ -171,18 +171,21 @@ export function HigSegmented<T extends string>({
   onChange,
   ariaLabel,
   className,
+  size = "sm",
 }: {
   options: Array<{ value: T; label: string }>;
   value: T;
   onChange: (value: T) => void;
   ariaLabel?: string;
   className?: string;
+  size?: "sm" | "md";
 }) {
+  const isToolbar = size === "md";
   return (
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={cn("hig-segmented", className)}
+      className={cn("hig-segmented", isToolbar && "h-10", className)}
     >
       {options.map((opt) => {
         const active = opt.value === value;
@@ -194,7 +197,10 @@ export function HigSegmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "rounded-[7px] px-3 py-1.5 text-xs font-semibold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "rounded-[7px] font-semibold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              isToolbar
+                ? "h-full px-3.5 text-sm"
+                : "px-3 py-1.5 text-xs",
               active
                 ? "bg-card text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground"

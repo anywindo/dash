@@ -155,6 +155,8 @@ function formatCommandLabel(
       }
       return "Update Hardware";
     }
+    case "sync_local_templates":
+      return "Sinkronkan Template Lokal";
   }
 }
 

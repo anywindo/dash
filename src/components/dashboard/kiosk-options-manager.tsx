@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Check,
@@ -111,6 +111,13 @@ function mergeKioskOptions(device?: KioskDevice | null): DeviceKioskOptions {
   };
 }
 
+function sameKioskOptions(left: DeviceKioskOptions, right: DeviceKioskOptions): boolean {
+  return (Object.keys(DEFAULT_KIOSK_OPTIONS) as Array<keyof DeviceKioskOptions>).every((key) => {
+    if (key === "kioskActive") return true;
+    return left[key] === right[key];
+  });
+}
+
 export function KioskOptionsManager({
   tenantId,
   initialDevices,
@@ -135,6 +142,7 @@ export function KioskOptionsManager({
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isTogglingMode, setIsTogglingMode] = useState(false);
+  const pendingSaveRef = useRef<DeviceKioskOptions | null>(null);
 
   const selectedDevice = useMemo(
     () => devices.find((d) => d.id === selectedDeviceId) ?? devices[0] ?? null,
@@ -179,10 +187,16 @@ export function KioskOptionsManager({
 
   useEffect(() => {
     if (!selectedDevice || isDirty) return;
-    setDraft(mergeKioskOptions(selectedDevice));
+    const incoming = mergeKioskOptions(selectedDevice);
+    if (pendingSaveRef.current) {
+      if (!sameKioskOptions(incoming, pendingSaveRef.current)) return;
+      pendingSaveRef.current = null;
+    }
+    setDraft(incoming);
   }, [selectedDevice, isDirty]);
 
   function handleSelectDevice(nextId: string) {
+    pendingSaveRef.current = null;
     setSelectedDeviceId(nextId);
     const nextDev = devices.find((d) => d.id === nextId) ?? null;
     setDraft(mergeKioskOptions(nextDev));
@@ -258,7 +272,12 @@ export function KioskOptionsManager({
         optionsWithoutActive,
         `Opsi Mode Kiosk dikirim ke ${selectedDevice.device_name}.`
       );
-      if (ok) setIsDirty(false);
+      if (ok) {
+        pendingSaveRef.current = mergeKioskOptions({
+          hardware_config: { kioskOptions: draft },
+        } as KioskDevice);
+        setIsDirty(false);
+      }
     } finally {
       setIsSaving(false);
     }
@@ -278,7 +297,12 @@ export function KioskOptionsManager({
         optionsWithoutActive,
         `Opsi Mode Kiosk dikirim ke ${onlineDevices.length} perangkat online.`
       );
-      if (ok) setIsDirty(false);
+      if (ok) {
+        pendingSaveRef.current = mergeKioskOptions({
+          hardware_config: { kioskOptions: draft },
+        } as KioskDevice);
+        setIsDirty(false);
+      }
     } finally {
       setIsSaving(false);
     }
@@ -825,6 +849,7 @@ export function KioskOptionsManager({
               size="sm"
               disabled={isSaving}
               onClick={() => {
+                pendingSaveRef.current = null;
                 setDraft(mergeKioskOptions(selectedDevice));
                 setIsDirty(false);
               }}

@@ -1,0 +1,1159 @@
+/* Scoped styles for the ported Konva Template Editor */
+.ibooth-editor-root {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 60px);
+  width: 100%;
+  overflow: hidden;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+.ibooth-editor-root .hidden-file {
+  display: none;
+}
+
+/* Editor Topbar */
+.ibooth-editor-root .editor-topbar {
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+  background: hsl(var(--card));
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.ibooth-editor-root .editor-topbar-left,
+.ibooth-editor-root .editor-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ibooth-editor-root .editor-topbar-divider {
+  width: 1px;
+  height: 20px;
+  background: hsl(var(--border));
+}
+
+.ibooth-editor-root .editor-topbar-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-left: 4px;
+}
+
+.ibooth-editor-root .editor-topbar-title strong {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+}
+
+.ibooth-editor-root .editor-scope-pill,
+.ibooth-editor-root .editor-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--secondary));
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
+}
+
+.ibooth-editor-root .editor-scope-pill {
+  color: hsl(var(--primary));
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.ibooth-editor-root .editor-save-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.ibooth-editor-root .editor-save-badge.is-saved {
+  background: hsl(var(--ok-bg));
+  color: hsl(var(--ok-fg));
+}
+
+.ibooth-editor-root .editor-save-badge.is-unsaved {
+  background: hsl(var(--warn-bg));
+  color: hsl(var(--warn-fg));
+}
+
+.ibooth-editor-root .editor-save-badge.is-saving {
+  background: var(--accent-soft);
+  color: hsl(var(--primary));
+}
+
+/* Editor Buttons */
+.ibooth-editor-root .ed-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ibooth-editor-root .ed-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ibooth-editor-root .ed-btn-primary {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+
+.ibooth-editor-root .ed-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.ibooth-editor-root .ed-btn-secondary {
+  background: hsl(var(--secondary));
+  color: hsl(var(--foreground));
+  border-color: hsl(var(--border));
+}
+
+.ibooth-editor-root .ed-btn-secondary:hover:not(:disabled) {
+  border-color: var(--accent-border);
+  color: hsl(var(--primary));
+}
+
+.ibooth-editor-root .ed-btn-ghost {
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+}
+
+.ibooth-editor-root .ed-btn-ghost:hover:not(:disabled) {
+  background: hsl(var(--secondary));
+  color: hsl(var(--foreground));
+}
+
+.ibooth-editor-root .ed-btn-icon {
+  width: 32px;
+  padding: 0;
+  background: hsl(var(--secondary));
+  color: hsl(var(--foreground));
+  border-color: hsl(var(--border));
+}
+
+.ibooth-editor-root .ed-btn-ai {
+  background: var(--accent-soft);
+  color: hsl(var(--primary));
+  border-color: var(--accent-border);
+}
+
+.ibooth-editor-root .ed-btn-danger {
+  background: hsl(var(--err-bg));
+  color: hsl(var(--err-fg));
+  border-color: hsl(var(--err-border));
+}
+
+/* Menu dropdown */
+.ibooth-editor-root .menu-dropdown {
+  position: relative;
+}
+
+.ibooth-editor-root .menu-dropdown-button {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  background: transparent;
+  color: hsl(var(--foreground));
+  border: none;
+  cursor: pointer;
+}
+
+.ibooth-editor-root .menu-dropdown-button:hover {
+  background: hsl(var(--secondary));
+}
+
+.ibooth-editor-root .menu-dropdown-content {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 210px;
+  padding: 6px;
+  border-radius: 10px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.2);
+  z-index: 60;
+}
+
+.ibooth-editor-root .menu-dropdown-item {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  background: transparent;
+  color: hsl(var(--foreground));
+  border: none;
+  cursor: pointer;
+}
+
+.ibooth-editor-root .menu-dropdown-item:hover:not(:disabled) {
+  background: hsl(var(--secondary));
+}
+
+.ibooth-editor-root .menu-dropdown-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ibooth-editor-root .menu-divider {
+  height: 1px;
+  background: hsl(var(--border));
+  margin: 4px 0;
+}
+
+/* 3-pane editor layout */
+.ibooth-editor-root .editor-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) 290px;
+  overflow: hidden;
+}
+
+.ibooth-editor-root .panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  background: hsl(var(--card));
+  border-right: 1px solid hsl(var(--border));
+}
+
+.ibooth-editor-root .panel.right {
+  border-right: none;
+  border-left: 1px solid hsl(var(--border));
+}
+
+.ibooth-editor-root .panel-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 6px;
+  gap: 6px;
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--secondary));
+  flex-shrink: 0;
+}
+
+.ibooth-editor-root .panel-tab {
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ibooth-editor-root .panel-tab.active {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+/* Collapsible Sections & Form Inputs */
+.ibooth-editor-root .ed-section {
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.ibooth-editor-root .ed-section-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 14px;
+  background: transparent;
+  border: none;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+  text-align: left;
+}
+
+.ibooth-editor-root .ed-section-head strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ibooth-editor-root .ed-section-head span {
+  display: block;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+
+.ibooth-editor-root .ed-section-body {
+  padding: 0 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ibooth-editor-root .panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: hsl(var(--muted-foreground));
+}
+
+.ibooth-editor-root .panel input:not([type="checkbox"]):not([type="range"]):not([type="color"]),
+.ibooth-editor-root .panel select,
+.ibooth-editor-root .panel textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid hsl(var(--input));
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-size: 12px;
+  padding: 7px 9px;
+  outline: none;
+}
+
+.ibooth-editor-root .panel input:focus,
+.ibooth-editor-root .panel select:focus,
+.ibooth-editor-root .panel textarea:focus {
+  border-color: hsl(var(--primary));
+}
+
+.ibooth-editor-root .ed-checkbox-row {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
+  color: hsl(var(--foreground)) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+
+.ibooth-editor-root .ed-checkbox-row input {
+  width: auto;
+  margin: 0;
+}
+
+.ibooth-editor-root .ed-device-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: hsl(var(--secondary));
+  border: 1px solid hsl(var(--border));
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.ibooth-editor-root .ed-hint {
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+
+.ibooth-editor-root .ed-mini-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: hsl(var(--muted-foreground));
+  margin-bottom: 6px;
+}
+
+.ibooth-editor-root .form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ibooth-editor-root .color-field-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ibooth-editor-root .color-field-row input[type="color"] {
+  width: 32px;
+  height: 30px;
+  padding: 2px;
+  border-radius: 7px;
+  border: 1px solid hsl(var(--input));
+  background: hsl(var(--background));
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ibooth-editor-root .output-card {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: hsl(var(--secondary));
+  border: 1px solid hsl(var(--border));
+}
+
+.ibooth-editor-root .output-card span {
+  display: block;
+  font-size: 10px;
+  color: hsl(var(--muted-foreground));
+}
+
+.ibooth-editor-root .output-card strong {
+  font-size: 12px;
+  color: hsl(var(--foreground));
+}
+
+/* Frame Dropzone */
+.ibooth-editor-root .frame-dropzone {
+  border: 1.5px dashed hsl(var(--input));
+  border-radius: 10px;
+  padding: 12px;
+  cursor: pointer;
+  background: hsl(var(--secondary));
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ibooth-editor-root .frame-dropzone:hover,
+.ibooth-editor-root .frame-dropzone.dragging {
+  border-color: hsl(var(--primary));
+  background: var(--accent-soft);
+}
+
+.ibooth-editor-root .frame-dropzone-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: hsl(var(--muted-foreground));
+}
+
+.ibooth-editor-root .frame-dropzone-empty strong,
+.ibooth-editor-root .frame-dropzone-text strong {
+  display: block;
+  font-size: 12px;
+  color: hsl(var(--foreground));
+}
+
+.ibooth-editor-root .frame-dropzone-empty small,
+.ibooth-editor-root .frame-dropzone-text small {
+  display: block;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+
+.ibooth-editor-root .frame-dropzone-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ibooth-editor-root .frame-dropzone-preview img {
+  width: 38px;
+  height: 52px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+}
+
+.ibooth-editor-root .frame-actions-compact {
+  display: flex;
+  gap: 8px;
+}
+
+.ibooth-editor-root .frame-actions-compact .ed-btn-ai {
+  flex: 1;
+}
+
+/* Layers Panel */
+.ibooth-editor-root .layers-panel-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.ibooth-editor-root .layers-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.ibooth-editor-root .panel-title {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ibooth-editor-root .layer-list {
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 4px;
+  overflow-y: auto;
+}
+
+.ibooth-editor-root .layer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.ibooth-editor-root .layer-row:hover {
+  background: hsl(var(--secondary));
+}
+
+.ibooth-editor-root .layer-row.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.ibooth-editor-root .layer-row.is-hidden {
+  opacity: 0.5;
+}
+
+.ibooth-editor-root .layer-row.drag-over {
+  border-top: 2px solid hsl(var(--primary));
+}
+
+.ibooth-editor-root .layer-row-nested {
+  padding-left: 28px;
+  opacity: 0.85;
+}
+
+.ibooth-editor-root .slot-drag-grip {
+  color: hsl(var(--muted-foreground));
+  cursor: grab;
+  display: inline-flex;
+}
+
+.ibooth-editor-root .layer-type-icon {
+  color: hsl(var(--muted-foreground));
+  display: inline-flex;
+}
+
+.ibooth-editor-root .layer-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.ibooth-editor-root .layer-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ibooth-editor-root .layer-icon-btn {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+}
+
+.ibooth-editor-root .layer-icon-btn:hover,
+.ibooth-editor-root .layer-icon-btn.active {
+  background: hsl(var(--card));
+  color: hsl(var(--primary));
+}
+
+.ibooth-editor-root .layer-icon-btn.danger:hover {
+  color: hsl(var(--destructive));
+}
+
+/* Inspector */
+.ibooth-editor-root .layout-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.ibooth-editor-root .layout-arrange-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.ibooth-editor-root .align-toolbar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.ibooth-editor-root .button-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.ibooth-editor-root .inspector-summary {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: hsl(var(--secondary));
+  border: 1px solid hsl(var(--border));
+}
+
+.ibooth-editor-root .inspector-summary strong {
+  display: block;
+  font-size: 12px;
+}
+
+.ibooth-editor-root .inspector-summary span {
+  display: block;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+
+.ibooth-editor-root .shadow-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: hsl(var(--secondary));
+  border: 1px solid hsl(var(--border));
+}
+
+.ibooth-editor-root .empty-state {
+  padding: 14px;
+  border-radius: 8px;
+  background: hsl(var(--secondary));
+  border: 1px dashed hsl(var(--border));
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+  text-align: center;
+}
+
+/* Workspace & Canvas */
+.ibooth-editor-root .workspace {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background-color: hsl(var(--secondary));
+  background-image: radial-gradient(hsl(var(--border)) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.ibooth-editor-root .tool-dock {
+  position: absolute;
+  top: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 12px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+}
+
+.ibooth-editor-root .tool-dock .ed-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+
+.ibooth-editor-root .canvas-scroller {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+}
+
+.ibooth-editor-root .canvas-scroller.with-rulers {
+  inset: 24px 0 0 24px;
+}
+
+.ibooth-editor-root .template-stage {
+  position: absolute;
+  transform-origin: top left;
+  background: #ffffff;
+}
+
+/* Rulers */
+.ibooth-editor-root .ruler-corner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  z-index: 25;
+  border: none;
+  border-right: 1px solid hsl(var(--border));
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  color: hsl(var(--muted-foreground));
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ibooth-editor-root .ruler-x {
+  position: absolute;
+  top: 0;
+  left: 24px;
+  height: 24px;
+  z-index: 24;
+  border-bottom: 1px solid hsl(var(--border));
+  cursor: row-resize;
+}
+
+.ibooth-editor-root .ruler-y {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  width: 24px;
+  z-index: 24;
+  border-right: 1px solid hsl(var(--border));
+  cursor: col-resize;
+}
+
+/* Guides */
+.ibooth-editor-root .snap-guides-layer,
+.ibooth-editor-root .distance-guides-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.ibooth-editor-root .snap-guide.v {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #ef4444;
+}
+
+.ibooth-editor-root .snap-guide.h {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: #ef4444;
+}
+
+.ibooth-editor-root .distance-line {
+  position: absolute;
+  background: #ef4444;
+}
+
+.ibooth-editor-root .distance-line.h {
+  height: 1px;
+}
+
+.ibooth-editor-root .distance-line.v {
+  width: 1px;
+}
+
+.ibooth-editor-root .distance-badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.ibooth-editor-root .user-guides-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 22;
+}
+
+.ibooth-editor-root .user-guide {
+  position: absolute;
+  pointer-events: auto;
+}
+
+.ibooth-editor-root .user-guide.v {
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  margin-left: -3px;
+  cursor: col-resize;
+}
+
+.ibooth-editor-root .user-guide.h {
+  left: 0;
+  right: 0;
+  height: 7px;
+  margin-top: -3px;
+  cursor: row-resize;
+}
+
+.ibooth-editor-root .user-guide-line {
+  position: absolute;
+  background: #06b6d4;
+}
+
+.ibooth-editor-root .user-guide.v .user-guide-line {
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 1px;
+}
+
+.ibooth-editor-root .user-guide.h .user-guide-line {
+  left: 0;
+  right: 0;
+  top: 3px;
+  height: 1px;
+}
+
+.ibooth-editor-root .user-guide-badge {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  background: #06b6d4;
+  color: #082f49;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.ibooth-editor-root .inline-text-editor {
+  position: absolute;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.85);
+  border: 2px solid #6366f1;
+  outline: none;
+  resize: none;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  transform-origin: center center;
+}
+
+/* HUDs */
+.ibooth-editor-root .preview-hud {
+  position: absolute;
+  bottom: 14px;
+  left: 36px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 10px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+.ibooth-editor-root .opacity-slider-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+}
+
+.ibooth-editor-root .opacity-slider-control input {
+  width: 72px;
+}
+
+.ibooth-editor-root .zoom-hud {
+  position: absolute;
+  bottom: 14px;
+  right: 16px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 10px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+.ibooth-editor-root .zoom-value {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 8px;
+  min-width: 46px;
+  text-align: center;
+}
+
+.ibooth-editor-root .canvas-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  background: rgba(96, 0, 255, 0.12);
+  border: 2px dashed hsl(var(--primary));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.ibooth-editor-root .canvas-drop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 28px;
+  border-radius: 14px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+}
+
+/* Context Menu */
+.ibooth-editor-root .context-menu {
+  position: fixed;
+  z-index: 90;
+  min-width: 200px;
+  padding: 6px;
+  border-radius: 10px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
+}
+
+.ibooth-editor-root .context-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: hsl(var(--foreground));
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ibooth-editor-root .context-menu-item:hover:not(:disabled) {
+  background: hsl(var(--secondary));
+}
+
+.ibooth-editor-root .context-menu-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ibooth-editor-root .context-menu-item.danger {
+  color: hsl(var(--destructive));
+}
+
+.ibooth-editor-root .context-menu-item kbd {
+  font-size: 10px;
+  opacity: 0.6;
+}
+
+.ibooth-editor-root .context-menu-divider {
+  height: 1px;
+  background: hsl(var(--border));
+  margin: 4px 0;
+}
+
+/* Creation Wizard Modal */
+.ibooth-editor-root .ed-wizard-modal {
+  position: relative;
+  background: hsl(var(--card));
+  border-radius: 16px;
+  border: 1px solid hsl(var(--border));
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ibooth-editor-root .ed-wizard-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid hsl(var(--border));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ibooth-editor-root .ed-wizard-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ibooth-editor-root .ed-wizard-body {
+  padding: 24px;
+}
+
+.ibooth-editor-root .ed-wizard-choice-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.ibooth-editor-root .ed-wizard-choice {
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--secondary));
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: hsl(var(--foreground));
+}
+
+.ibooth-editor-root .ed-wizard-choice.is-primary {
+  border-color: hsl(var(--primary));
+}
+
+.ibooth-editor-root .ed-wizard-choice-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: hsl(var(--primary));
+}
+
+.ibooth-editor-root .ed-wizard-choice h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ibooth-editor-root .ed-wizard-choice p {
+  margin: 0;
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+  line-height: 1.5;
+}
+
+.ibooth-editor-root .ed-wizard-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.ibooth-editor-root .ed-wizard-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ibooth-editor-root .ed-wizard-col label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ibooth-editor-root .ed-wizard-col input,
+.ibooth-editor-root .ed-wizard-col select,
+.ibooth-editor-root .ed-wizard-col textarea {
+  border-radius: 8px;
+  border: 1px solid hsl(var(--input));
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.ibooth-editor-root .ed-wizard-dropzone {
+  flex: 1;
+  min-height: 240px;
+  border: 2px dashed hsl(var(--input));
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  background: hsl(var(--secondary));
+  color: hsl(var(--muted-foreground));
+  padding: 20px;
+  text-align: center;
+}
+
+.ibooth-editor-root .ed-wizard-dropzone.dragging {
+  border-color: hsl(var(--primary));
+  background: var(--accent-soft);
+}
+
+.ibooth-editor-root .ed-wizard-preview {
+  position: relative;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--secondary));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  min-height: 240px;
+}
+
+.ibooth-editor-root .ed-wizard-foot {
+  padding: 14px 20px;
+  border-top: 1px solid hsl(var(--border));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

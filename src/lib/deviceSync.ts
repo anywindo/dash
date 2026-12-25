@@ -69,3 +69,33 @@ export function getStaleCommandCutoffIso(
 ): string {
   return new Date(nowMs - ttlMs).toISOString();
 }
+
+const HARDWARE_SETTING_KEYS = [
+  "cameraSettings",
+  "printerSettings",
+  "exportSettings",
+  "kioskOptions",
+  "brandingOptions",
+] as const;
+
+/** Later slices replace earlier ones so a pending branding save survives a later printer/options save. */
+export function mergeHardwareSettingsPayload(
+  base: unknown,
+  incoming: unknown
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = {};
+  const baseObj =
+    base && typeof base === "object" && !Array.isArray(base)
+      ? (base as Record<string, unknown>)
+      : {};
+  const incomingObj =
+    incoming && typeof incoming === "object" && !Array.isArray(incoming)
+      ? (incoming as Record<string, unknown>)
+      : {};
+
+  for (const key of HARDWARE_SETTING_KEYS) {
+    if (baseObj[key] !== undefined) merged[key] = baseObj[key];
+    if (incomingObj[key] !== undefined) merged[key] = incomingObj[key];
+  }
+  return merged;
+}

@@ -98,6 +98,8 @@ function formatCommandType(type: CommandType): string {
       return "Force Logout";
     case "update_hardware_settings":
       return "Update Hardware";
+    case "sync_local_templates":
+      return "Sinkronkan Template";
   }
 }
 

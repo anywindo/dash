@@ -7,7 +7,9 @@ import {
   Bell,
   ChevronDown,
   CreditCard,
+  Images,
   LayoutDashboard,
+  LayoutTemplate,
   LogOut,
   Maximize2,
   MonitorSmartphone,
@@ -51,9 +53,19 @@ const OPERATIONAL_ITEMS = [
     icon: Palette,
   },
   {
+    href: "/dashboard/templates",
+    label: "Template & Editor",
+    icon: LayoutTemplate,
+  },
+  {
     href: "/dashboard/transactions",
     label: "Transaksi",
     icon: ReceiptText,
+  },
+  {
+    href: "/dashboard/outputs",
+    label: "Output Foto",
+    icon: Images,
   },
   {
     href: "/dashboard/logs",
@@ -108,13 +120,23 @@ const MOBILE_NAV_ITEMS = [
   },
   {
     href: "/dashboard/branding",
-    label: "Branding & Sambutan",
+    label: "Branding",
     icon: Palette,
+  },
+  {
+    href: "/dashboard/templates",
+    label: "Template",
+    icon: LayoutTemplate,
   },
   {
     href: "/dashboard/transactions",
     label: "Transaksi",
     icon: ReceiptText,
+  },
+  {
+    href: "/dashboard/outputs",
+    label: "Output",
+    icon: Images,
   },
   {
     href: "/dashboard/logs",
@@ -147,6 +169,7 @@ export function DashboardNavShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const isFullBleedEditor = pathname.startsWith("/dashboard/templates/editor");
   const [selectedTenantId, setSelectedTenantId] = useState(
     activeTenantId ?? ""
   );
@@ -314,9 +337,13 @@ export function DashboardNavShell({
         </Sidebar>
 
         <main className="min-w-0 flex-1 bg-background">
-          <div className="min-h-[calc(100vh-60px)] px-4 py-6 pb-24 sm:px-8 sm:py-8 md:pb-8">
-            <div className="mx-auto max-w-5xl">{children}</div>
-          </div>
+          {isFullBleedEditor ? (
+            <div className="h-[calc(100vh-60px)] overflow-hidden">{children}</div>
+          ) : (
+            <div className="min-h-[calc(100vh-60px)] px-4 py-6 pb-24 sm:px-8 sm:py-8 md:pb-8">
+              <div className="mx-auto max-w-5xl">{children}</div>
+            </div>
+          )}
         </main>
       </div>
 

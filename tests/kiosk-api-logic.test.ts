@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   COMMAND_TTL_MS,
   getStaleCommandCutoffIso,
+  mergeHardwareSettingsPayload,
   resolveHeartbeatPaperCapacity,
   resolveHeartbeatPrintCount,
   wasEditedSinceLastHeartbeat,
@@ -18,6 +19,20 @@ import {
 } from "../src/lib/deviceSchedule.ts";
 import { resolveQrisChargeAmount } from "../src/lib/pricing.ts";
 import { evaluateVoucher, normalizeVoucherCode } from "../src/lib/vouchers.ts";
+
+test("mergeHardwareSettingsPayload keeps a pending branding save when a later command only updates printer settings", () => {
+  const merged = mergeHardwareSettingsPayload(
+    {
+      brandingOptions: { welcomeAccentColor: "#d9a926" },
+      printerSettings: { deviceName: "Old Printer" },
+    },
+    { printerSettings: { deviceName: "Brother" } }
+  );
+  assert.deepEqual(merged, {
+    brandingOptions: { welcomeAccentColor: "#d9a926" },
+    printerSettings: { deviceName: "Brother" },
+  });
+});
 
 test("wasEditedSinceLastHeartbeat detects dashboard edits made after last heartbeat", () => {
   assert.equal(

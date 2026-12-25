@@ -144,11 +144,15 @@ export async function POST(request: Request) {
     let verifiedVia: "signature" | "status_api" = "signature";
 
     if (!validSignature) {
-      if (tx.status !== "pending") {
-        return NextResponse.json(
-          { error: "Invalid Midtrans signature" },
-          { status: 401 }
-        );
+      const incomingMapped = mapMidtransStatus(transactionStatus, fraudStatus);
+      // Already-finalized transactions and no-op "pending" notifications never change DB state;
+      // acknowledge with 200 so Midtrans stops retrying without spending a /v2/status call.
+      if (tx.status !== "pending" || incomingMapped === "pending") {
+        return NextResponse.json({
+          ok: true,
+          status: tx.status,
+          ignored: true,
+        });
       }
 
       const fallbackLimit = checkRateLimit(

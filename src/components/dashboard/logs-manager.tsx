@@ -59,6 +59,8 @@ function formatCommandLabel(
     }
     case "force_logout":
       return "Force Logout";
+    case "sync_local_templates":
+      return "Sinkronkan Template Lokal";
     case "update_hardware_settings": {
       if (
         payload?.brandingOptions &&

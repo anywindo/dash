@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { getDashboardContext, verifyAccountPassword } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getStaleCommandCutoffIso } from "@/lib/deviceSync";
+import {
+  getStaleCommandCutoffIso,
+  mergeHardwareSettingsPayload,
+} from "@/lib/deviceSync";
 import type { CommandType, DeviceCommand } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -17,6 +20,7 @@ const ALLOWED_COMMANDS = new Set<CommandType>([
   "test_camera",
   "unlock_settings",
   "update_hardware_settings",
+  "sync_local_templates",
 ]);
 
 export async function POST(
@@ -345,10 +349,29 @@ export async function POST(
       .eq("status", "pending")
       .lt("created_at", staleCutoffIso);
 
-    if (
-      body.commandType === "update_hardware_settings" ||
-      body.commandType === "test_camera"
-    ) {
+    let payloadToInsert: Record<string, unknown> = commandPayload;
+    if (body.commandType === "update_hardware_settings") {
+      const { data: pendingHardware } = await admin
+        .from("device_commands")
+        .select("payload")
+        .eq("device_id", device.id)
+        .eq("command_type", "update_hardware_settings")
+        .eq("status", "pending")
+        .order("created_at", { ascending: true });
+
+      let merged: Record<string, unknown> = {};
+      for (const row of pendingHardware ?? []) {
+        merged = mergeHardwareSettingsPayload(merged, row.payload);
+      }
+      payloadToInsert = mergeHardwareSettingsPayload(merged, commandPayload);
+
+      await admin
+        .from("device_commands")
+        .update({ status: "expired" })
+        .eq("device_id", device.id)
+        .eq("command_type", "update_hardware_settings")
+        .eq("status", "pending");
+    } else if (body.commandType === "test_camera" || body.commandType === "sync_local_templates") {
       await admin
         .from("device_commands")
         .update({ status: "expired" })
@@ -380,7 +403,7 @@ export async function POST(
         tenant_id: ctx.tenant.id,
         command_type: body.commandType,
         status: "pending",
-        payload: commandPayload,
+        payload: payloadToInsert,
         created_by: ctx.user.id,
       })
       .select("*")
