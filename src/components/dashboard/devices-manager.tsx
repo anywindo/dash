@@ -292,6 +292,30 @@ export function DevicesManager({
     () => devices.find((d) => d.id === printerDeviceId) ?? null,
     [devices, printerDeviceId]
   );
+
+  // Serialized so routine heartbeats that don't change printer settings don't clobber the operator's draft
+  const livePrinterSnapshot = JSON.stringify({
+    settings: printerDevice?.hardware_config?.printerSettings ?? null,
+    printerName: printerDevice?.printer_name ?? null,
+  });
+
+  // Keep the open printer modal in sync with what the kiosk reports; the latest change on either side wins
+  useEffect(() => {
+    if (!printerDeviceId) return;
+    const { settings: ps, printerName } = JSON.parse(livePrinterSnapshot) as {
+      settings: {
+        enabled?: boolean;
+        deviceName?: string;
+        optionsByPrinter?: Record<string, Record<string, string>>;
+      } | null;
+      printerName: string | null;
+    };
+    setPrinterEnabled(Boolean(ps?.enabled));
+    setSelectedPrinterName(ps?.deviceName || printerName || "");
+    setPrinterOptionsDraft(
+      ps?.optionsByPrinter ? { ...ps.optionsByPrinter } : {}
+    );
+  }, [printerDeviceId, livePrinterSnapshot]);
   const exportDevice = useMemo(
     () => devices.find((d) => d.id === exportDeviceId) ?? null,
     [devices, exportDeviceId]
