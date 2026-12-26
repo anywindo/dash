@@ -28,7 +28,7 @@ export default async function KioskModePage() {
       <HigSettingsHeader
         icon={<Maximize2 className="h-5 w-5" />}
         title="Mode Kiosk"
-        subtitle="Sinkronkan dan kelola opsi Mode Kiosk, sesi, syarat & ketentuan, serta pembatasan fitur pada perangkat kiosk."
+        subtitle="Sinkronkan dan kelola opsi Mode Kiosk, sesi, serta pembatasan fitur pada perangkat kiosk."
       />
 
       <KioskOptionsManager

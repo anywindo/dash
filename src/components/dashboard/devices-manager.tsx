@@ -275,6 +275,9 @@ export function DevicesManager({
   const [fleetFilter, setFleetFilter] = useState<FleetFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [consoleOpenById, setConsoleOpenById] = useState<
+    Record<string, boolean>
+  >({});
 
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -819,6 +822,17 @@ export function DevicesManager({
     }
   }
 
+  function isDeviceConsoleOpen(deviceId: string): boolean {
+    return consoleOpenById[deviceId] ?? true;
+  }
+
+  function toggleDeviceConsole(deviceId: string) {
+    setConsoleOpenById((prev) => ({
+      ...prev,
+      [deviceId]: !(prev[deviceId] ?? true),
+    }));
+  }
+
   async function copyDeviceId(device: KioskDevice) {
     try {
       await navigator.clipboard.writeText(device.device_id);
@@ -1042,24 +1056,41 @@ export function DevicesManager({
               closeTime: device.close_time,
               nowMs,
             });
+            const consoleOpen = isDeviceConsoleOpen(device.id);
+            const licenseExpired =
+              device.license_status !== "active" ||
+              (daysLeft !== null && daysLeft <= 0);
+            const licenseLabel =
+              device.license_status === "suspended"
+                ? "Suspended"
+                : licenseExpired
+                  ? "Expired"
+                  : daysLeft !== null && daysLeft <= 7
+                    ? `Licensed · ${daysLeft} hr`
+                    : "Licensed";
+            const statusClass = licenseExpired
+              ? "text-destructive"
+              : !online
+                ? "text-muted-foreground"
+                : daysLeft !== null && daysLeft <= 7
+                  ? "text-[hsl(var(--warn-fg))]"
+                  : "text-[hsl(var(--ok-fg))]";
 
             return (
               <section key={device.id} className="hig-group">
                 {/* Machine Header */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 ${
+                    consoleOpen ? "border-b border-border" : ""
+                  }`}
+                >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2.5">
                       <h2 className="truncate text-xl font-extrabold tracking-tight text-foreground">
                         {device.device_name}
                       </h2>
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          online
-                            ? "bg-[hsl(var(--ok-bg))] text-[hsl(var(--ok-fg))]"
-                            : "bg-secondary text-muted-foreground"
-                        }`}
-                      >
-                        {online ? "Online" : "Offline"}
+                      <span className={`text-xs font-semibold ${statusClass}`}>
+                        {online ? "Online" : "Offline"}, {licenseLabel}
                       </span>
                       {device.maintenance_mode && (
                         <span className="rounded-full bg-[hsl(var(--warn-bg))] px-3 py-1 text-xs font-semibold text-[hsl(var(--warn-fg))]">
@@ -1099,27 +1130,6 @@ export function DevicesManager({
                   </div>
 
                   <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-                    <span
-                      className={`inline-flex min-h-[40px] items-center rounded-full border px-3.5 text-sm font-semibold ${
-                        device.license_status !== "active" ||
-                        (daysLeft !== null && daysLeft <= 0)
-                          ? "border-destructive/30 bg-[hsl(var(--err-bg))] text-destructive"
-                          : daysLeft !== null && daysLeft <= 7
-                            ? "border-[hsl(var(--warn-border))] bg-[hsl(var(--warn-bg))] text-[hsl(var(--warn-fg))]"
-                            : "border-border bg-background text-foreground"
-                      }`}
-                    >
-                      Lisensi:{" "}
-                      <span className="ml-1 capitalize">
-                        {device.license_status}
-                      </span>
-                      {daysLeft !== null
-                        ? daysLeft <= 0
-                          ? " (Kedaluwarsa)"
-                          : ` · ${daysLeft} hr`
-                        : ""}
-                    </span>
-
                     <Button
                       type="button"
                       variant="outline"
@@ -1170,307 +1180,317 @@ export function DevicesManager({
                       <Pencil className="h-4 w-4" />
                       Edit
                     </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-expanded={consoleOpen}
+                      aria-controls={`device-console-${device.id}`}
+                      aria-label={
+                        consoleOpen
+                          ? `Tutup detail ${device.device_name}`
+                          : `Buka detail ${device.device_name}`
+                      }
+                      onClick={() => toggleDeviceConsole(device.id)}
+                    >
+                      <ChevronDown
+                        className={`h-4 w-4 transition-transform ${
+                          consoleOpen ? "" : "-rotate-90"
+                        }`}
+                      />
+                    </Button>
                   </div>
                 </div>
 
                 {/* Two-column Touch Control Console */}
-                <div className="grid grid-cols-1 divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+                {consoleOpen && (
+                <div
+                  id={`device-console-${device.id}`}
+                  className="grid grid-cols-1 divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0"
+                >
                   {/* Left: Hardware & Paper */}
-                  <div className="space-y-4 p-4 sm:p-6">
-                    <div className="grid grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const cfg = device.hardware_config;
-                          setCameraDeviceId(device.id);
-                          setSelectedCameraId(cfg?.cameraSettings?.deviceId ?? "");
-                          setSelectedCameraLabel(cfg?.cameraSettings?.deviceLabel ?? "");
-                        }}
-                        className="touch-target group flex min-h-[64px] items-center justify-between gap-2 rounded-[12px] border border-border bg-secondary/60 px-4 py-3 text-left transition-colors hover:border-primary/40 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  <div className="p-4 sm:p-5">
+                    <p className="text-sm font-bold text-foreground">
+                      Hardware & Kertas
+                    </p>
+                      <div
+                        id={`device-hardware-${device.id}`}
+                        className="mt-3 space-y-3"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span
-                            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                              camTone === "ok"
-                                ? "bg-[hsl(var(--ok-fg))]"
-                                : camTone === "err"
-                                  ? "bg-destructive"
-                                  : "bg-input"
-                            }`}
-                          />
-                          <Camera className="h-5 w-5 shrink-0 text-muted-foreground group-hover:text-primary" />
-                          <div className="min-w-0">
-                            <p className="text-xs font-medium text-muted-foreground">
-                              Kamera
-                            </p>
-                            <p className="truncate text-sm font-bold capitalize text-foreground">
+                        <div className="overflow-hidden rounded-[12px] border border-border">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const cfg = device.hardware_config;
+                              setCameraDeviceId(device.id);
+                              setSelectedCameraId(cfg?.cameraSettings?.deviceId ?? "");
+                              setSelectedCameraLabel(cfg?.cameraSettings?.deviceLabel ?? "");
+                            }}
+                            className="flex min-h-[52px] w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span
+                                className={`h-2 w-2 shrink-0 rounded-full ${
+                                  camTone === "ok"
+                                    ? "bg-[hsl(var(--ok-fg))]"
+                                    : camTone === "err"
+                                      ? "bg-destructive"
+                                      : "bg-input"
+                                }`}
+                              />
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold text-foreground">
+                                  Kamera
+                                </p>
+                                <p className="truncate text-xs text-muted-foreground">
+                                  {device.hardware_config?.cameraSettings?.deviceLabel ||
+                                    "Default sistem"}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold capitalize text-muted-foreground">
                               {device.camera_status}
-                            </p>
-                            {device.hardware_config?.cameraSettings?.deviceLabel && (
-                              <p className="truncate text-[11px] text-muted-foreground">
-                                {device.hardware_config.cameraSettings.deviceLabel}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                      </button>
+                              <ChevronRight className="h-4 w-4" />
+                            </span>
+                          </button>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const cfg = device.hardware_config;
-                          setPrinterDeviceId(device.id);
-                          setPrinterEnabled(Boolean(cfg?.printerSettings?.enabled));
-                          setSelectedPrinterName(
-                            cfg?.printerSettings?.deviceName ||
-                              device.printer_name ||
-                              ""
-                          );
-                          setPrinterOptionsDraft(
-                            cfg?.printerSettings?.optionsByPrinter
-                              ? { ...cfg.printerSettings.optionsByPrinter }
-                              : {}
-                          );
-                        }}
-                        className="touch-target group flex min-h-[64px] items-center justify-between gap-2 rounded-[12px] border border-border bg-secondary/60 px-4 py-3 text-left transition-colors hover:border-primary/40 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span
-                            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                              prnTone === "ok"
-                                ? "bg-[hsl(var(--ok-fg))]"
-                                : prnTone === "err"
-                                  ? "bg-destructive"
-                                  : "bg-input"
-                            }`}
-                          />
-                          <Printer className="h-5 w-5 shrink-0 text-muted-foreground group-hover:text-primary" />
-                          <div className="min-w-0">
-                            <p className="text-xs font-medium text-muted-foreground">
-                              Printer
-                            </p>
-                            <p className="truncate text-sm font-bold capitalize text-foreground">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const cfg = device.hardware_config;
+                              setPrinterDeviceId(device.id);
+                              setPrinterEnabled(Boolean(cfg?.printerSettings?.enabled));
+                              setSelectedPrinterName(
+                                cfg?.printerSettings?.deviceName ||
+                                  device.printer_name ||
+                                  ""
+                              );
+                              setPrinterOptionsDraft(
+                                cfg?.printerSettings?.optionsByPrinter
+                                  ? { ...cfg.printerSettings.optionsByPrinter }
+                                  : {}
+                              );
+                            }}
+                            className="flex min-h-[52px] w-full items-center justify-between gap-3 border-t border-border px-3 py-2.5 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span
+                                className={`h-2 w-2 shrink-0 rounded-full ${
+                                  prnTone === "ok"
+                                    ? "bg-[hsl(var(--ok-fg))]"
+                                    : prnTone === "err"
+                                      ? "bg-destructive"
+                                      : "bg-input"
+                                }`}
+                              />
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold text-foreground">
+                                  Printer
+                                </p>
+                                <p className="truncate text-xs text-muted-foreground">
+                                  {device.hardware_config?.printerSettings?.deviceName ||
+                                    device.printer_name ||
+                                    "Belum dipilih"}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold capitalize text-muted-foreground">
                               {device.printer_status}
-                            </p>
-                            {(device.hardware_config?.printerSettings?.deviceName ||
-                              device.printer_name) && (
-                              <p className="truncate text-[11px] text-muted-foreground">
-                                {device.hardware_config?.printerSettings?.deviceName ||
-                                  device.printer_name}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                      </button>
-                    </div>
+                              <ChevronRight className="h-4 w-4" />
+                            </span>
+                          </button>
 
-                    {(() => {
-                      const exp = {
-                        ...DEFAULT_EXPORT_SETTINGS,
-                        ...(device.hardware_config?.exportSettings ?? {}),
-                      };
-                      const summaryParts = [
-                        exp.format.toUpperCase(),
-                        `${exp.ppi} PPI`,
-                        exp.colorMode === "cmyk" ? "CMYK (Print)" : "RGB (Digital)",
-                        ...(exp.includeBleed ? [`Bleed ${exp.bleed}mm`] : []),
-                      ];
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setExportDeviceId(device.id);
-                            setExportDraft(exp);
-                          }}
-                          className="touch-target group flex min-h-[60px] w-full items-center justify-between gap-2 rounded-[12px] border border-border bg-secondary/60 px-4 py-3 text-left transition-colors hover:border-primary/40 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <SlidersHorizontal className="h-5 w-5 shrink-0 text-muted-foreground group-hover:text-primary" />
-                            <div className="min-w-0">
-                              <p className="text-xs font-medium text-muted-foreground">
-                                Setelan Ekspor Default
-                              </p>
-                              <p className="truncate text-sm font-bold text-foreground">
-                                {summaryParts.join(" · ")}
-                              </p>
+                          {(() => {
+                            const exp = {
+                              ...DEFAULT_EXPORT_SETTINGS,
+                              ...(device.hardware_config?.exportSettings ?? {}),
+                            };
+                            const summaryParts = [
+                              exp.format.toUpperCase(),
+                              `${exp.ppi} PPI`,
+                              exp.colorMode === "cmyk" ? "CMYK" : "RGB",
+                              ...(exp.includeBleed ? [`Bleed ${exp.bleed}mm`] : []),
+                            ];
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setExportDeviceId(device.id);
+                                  setExportDraft(exp);
+                                }}
+                                className="flex min-h-[52px] w-full items-center justify-between gap-3 border-t border-border px-3 py-2.5 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                              >
+                                <div className="min-w-0 pl-[18px]">
+                                  <p className="text-sm font-semibold text-foreground">
+                                    Ekspor
+                                  </p>
+                                  <p className="truncate text-xs text-muted-foreground">
+                                    {summaryParts.join(" · ")}
+                                  </p>
+                                </div>
+                                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                              </button>
+                            );
+                          })()}
+                        </div>
+
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-foreground">
+                              Kertas
+                            </span>
+                            <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                              {remainingPaper !== null
+                                ? `Sisa ~${remainingPaper} / ${device.paper_capacity}`
+                                : `${device.print_count} tercetak`}
+                            </span>
+                          </div>
+
+                          {hasCapacity && (
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                              <div
+                                style={{ width: `${paperPct}%` }}
+                                className={`h-full rounded-full transition-all ${paperColorClass}`}
+                              />
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-sm text-muted-foreground">
+                              Counter
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                aria-label={`Kurangi counter cetak ${device.device_name}`}
+                                disabled={
+                                  busyId === device.id || device.print_count <= 0
+                                }
+                                onClick={() =>
+                                  patchDevice(
+                                    device.id,
+                                    { printCount: Math.max(0, device.print_count - 1) },
+                                    `Counter ${device.device_name} dikurangi menjadi ${Math.max(0, device.print_count - 1)}.`
+                                  )
+                                }
+                                className="touch-stepper-btn"
+                              >
+                                <Minus className="h-5 w-5" />
+                              </button>
+
+                              <span className="min-w-[36px] text-center text-base font-bold tabular-nums text-foreground">
+                                {device.print_count}
+                              </span>
+
+                              <button
+                                type="button"
+                                aria-label={`Tambah counter cetak ${device.device_name}`}
+                                disabled={busyId === device.id}
+                                onClick={() =>
+                                  patchDevice(
+                                    device.id,
+                                    { printCount: device.print_count + 1 },
+                                    `Counter ${device.device_name} ditambah menjadi ${device.print_count + 1}.`
+                                  )
+                                }
+                                className="touch-stepper-btn"
+                              >
+                                <Plus className="h-5 w-5" />
+                              </button>
                             </div>
                           </div>
-                          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                        </button>
-                      );
-                    })()}
 
-                    <div className="space-y-3.5 rounded-[14px] border border-border bg-secondary/60 p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
-                          Kertas & Counter
-                        </span>
-                        <span className="text-sm font-bold tabular-nums text-foreground">
-                          {remainingPaper !== null
-                            ? `Sisa ~${remainingPaper} / ${device.paper_capacity} lbr`
-                            : `${device.print_count} tercetak`}
-                        </span>
-                      </div>
-
-                      {hasCapacity && (
-                        <div className="h-3 w-full overflow-hidden rounded-full bg-card">
-                          <div
-                            style={{ width: `${paperPct}%` }}
-                            className={`h-full rounded-full transition-all ${paperColorClass}`}
-                          />
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-card px-3.5 py-2.5">
-                        <span className="text-sm font-semibold text-foreground">
-                          Counter Cetak
-                        </span>
-                        <div className="flex items-center gap-2.5">
-                          <button
-                            type="button"
-                            aria-label={`Kurangi counter cetak ${device.device_name}`}
-                            disabled={
-                              busyId === device.id || device.print_count <= 0
-                            }
-                            onClick={() =>
-                              patchDevice(
-                                device.id,
-                                { printCount: Math.max(0, device.print_count - 1) },
-                                `Counter ${device.device_name} dikurangi menjadi ${Math.max(0, device.print_count - 1)}.`
-                              )
-                            }
-                            className="touch-stepper-btn"
-                          >
-                            <Minus className="h-5 w-5" />
-                          </button>
-
-                          <span className="min-w-[44px] text-center text-lg font-bold tabular-nums text-foreground">
-                            {device.print_count}
-                          </span>
-
-                          <button
-                            type="button"
-                            aria-label={`Tambah counter cetak ${device.device_name}`}
-                            disabled={busyId === device.id}
-                            onClick={() =>
-                              patchDevice(
-                                device.id,
-                                { printCount: device.print_count + 1 },
-                                `Counter ${device.device_name} ditambah menjadi ${device.print_count + 1}.`
-                              )
-                            }
-                            className="touch-stepper-btn"
-                          >
-                            <Plus className="h-5 w-5" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3">
-                        <button
-                          type="button"
-                          disabled={busyId === device.id}
-                          onClick={() => {
-                            setRefillDevice(device);
-                            setRefillCapacity(
-                              String(
-                                device.paper_capacity > 0
-                                  ? device.paper_capacity
-                                  : 300
-                              )
-                            );
-                          }}
-                          className="touch-action-btn touch-action-secondary"
-                        >
-                          <PackagePlus className="h-4 w-4" />
-                          Isi Roll Baru
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={
-                            busyId === device.id || device.print_count === 0
-                          }
-                          onClick={() =>
-                            patchDevice(
-                              device.id,
-                              { printCount: 0 },
-                              `Counter cetak ${device.device_name} di-reset ke 0.`
-                            )
-                          }
-                          className="touch-action-btn touch-action-secondary"
-                        >
-                          <RotateCcw className="h-4 w-4" />
-                          Reset Counter
-                        </button>
-                      </div>
-                    </div>
-
-                    {(device.app_version ||
-                      device.os_platform ||
-                      device.disk_free_mb != null ||
-                      device.uptime_seconds != null ||
-                      device.printer_name) && (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[10px] border border-border bg-secondary/40 px-3.5 py-2.5 text-xs text-muted-foreground tabular-nums">
-                        {device.app_version && (
-                          <span>
-                            Versi:{" "}
-                            <strong className="font-semibold text-foreground">
-                              v{device.app_version}
-                            </strong>
-                          </span>
-                        )}
-                        {device.os_platform && (
-                          <span>
-                            OS:{" "}
-                            <strong className="font-semibold text-foreground">
-                              {device.os_platform}
-                            </strong>
-                          </span>
-                        )}
-                        {device.disk_free_mb != null && (
-                          <span>
-                            Disk:{" "}
-                            <strong
-                              className={`font-semibold ${
-                                device.disk_free_mb < 1024
-                                  ? "text-destructive"
-                                  : "text-foreground"
-                              }`}
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              disabled={busyId === device.id}
+                              onClick={() => {
+                                setRefillDevice(device);
+                                setRefillCapacity(
+                                  String(
+                                    device.paper_capacity > 0
+                                      ? device.paper_capacity
+                                      : 300
+                                  )
+                                );
+                              }}
+                              className="touch-action-btn touch-action-secondary whitespace-nowrap"
                             >
-                              {formatDiskMb(device.disk_free_mb)}
-                            </strong>
-                          </span>
-                        )}
-                        {device.uptime_seconds != null && (
-                          <span>
-                            Uptime:{" "}
-                            <strong className="font-semibold text-foreground">
-                              {formatUptime(device.uptime_seconds)}
-                            </strong>
-                          </span>
-                        )}
-                        {device.printer_name && (
-                          <span className="truncate">
-                            Queue:{" "}
-                            <strong className="font-semibold text-foreground">
-                              {device.printer_name}
-                            </strong>
-                          </span>
+                              <PackagePlus className="h-4 w-4" />
+                              Isi Roll
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={
+                                busyId === device.id || device.print_count === 0
+                              }
+                              onClick={() =>
+                                patchDevice(
+                                  device.id,
+                                  { printCount: 0 },
+                                  `Counter cetak ${device.device_name} di-reset ke 0.`
+                                )
+                              }
+                              className="touch-action-btn touch-action-secondary whitespace-nowrap"
+                            >
+                              <RotateCcw className="h-4 w-4" />
+                              Reset
+                            </button>
+                          </div>
+                        </div>
+
+                        {(device.app_version ||
+                          device.os_platform ||
+                          device.disk_free_mb != null ||
+                          device.uptime_seconds != null) && (
+                          <p className="text-xs tabular-nums text-muted-foreground">
+                            {[
+                              device.app_version ? `v${device.app_version}` : null,
+                              device.os_platform,
+                              device.uptime_seconds != null
+                                ? formatUptime(device.uptime_seconds)
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                            {device.disk_free_mb != null && (
+                              <>
+                                {(device.app_version ||
+                                  device.os_platform ||
+                                  device.uptime_seconds != null) &&
+                                  " · "}
+                                <span
+                                  className={
+                                    device.disk_free_mb < 1024
+                                      ? "text-destructive"
+                                      : undefined
+                                  }
+                                >
+                                  {formatDiskMb(device.disk_free_mb)}
+                                </span>
+                              </>
+                            )}
+                          </p>
                         )}
                       </div>
-                    )}
                   </div>
 
                   {/* Right: Tactile Remote Controls */}
-                  <div className="flex flex-col justify-between gap-4 p-4 sm:p-6">
-                    <div className="space-y-3">
+                  <div className="flex flex-col p-4 sm:p-5">
+                    <p className="text-sm font-bold text-foreground">
+                      Kontrol Jarak Jauh
+                    </p>
+                      <div
+                        id={`device-controls-${device.id}`}
+                        className="mt-3 flex flex-1 flex-col gap-3"
+                      >
+                    <div className="space-y-2">
                       <button
                         type="button"
                         role="switch"
                         aria-checked={isFreeEvent}
+                        aria-label="Mode Event (Gratis)"
                         disabled={busyId === device.id}
                         onClick={() =>
                           patchDevice(
@@ -1485,18 +1505,13 @@ export function DevicesManager({
                               : `${device.device_name} kembali ke Mode Berbayar (QRIS).`
                           )
                         }
-                        className="touch-toggle-row"
+                        className="touch-toggle-row min-h-[52px] py-2.5"
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <Sparkles className="h-5 w-5 shrink-0 text-primary" />
-                          <div className="min-w-0">
-                            <p className="text-base font-bold text-foreground">
-                              Mode Event (Gratis)
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              Lewati pembayaran QRIS untuk acara/wedding
-                            </p>
-                          </div>
+                          <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+                          <p className="truncate text-sm font-semibold text-foreground">
+                            Mode Event
+                          </p>
                         </div>
                         <span
                           aria-hidden="true"
@@ -1510,6 +1525,7 @@ export function DevicesManager({
                         type="button"
                         role="switch"
                         aria-checked={device.maintenance_mode}
+                        aria-label="Mode Maintenance"
                         disabled={busyId === device.id}
                         onClick={() =>
                           patchDevice(
@@ -1520,18 +1536,13 @@ export function DevicesManager({
                               : `${device.device_name} kembali aktif.`
                           )
                         }
-                        className="touch-toggle-row"
+                        className="touch-toggle-row min-h-[52px] py-2.5"
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <Wrench className="h-5 w-5 shrink-0 text-primary" />
-                          <div className="min-w-0">
-                            <p className="text-base font-bold text-foreground">
-                              Mode Maintenance
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              Kunci layar kiosk sementara
-                            </p>
-                          </div>
+                          <Wrench className="h-4 w-4 shrink-0 text-primary" />
+                          <p className="truncate text-sm font-semibold text-foreground">
+                            Maintenance
+                          </p>
                         </div>
                         <span
                           aria-hidden="true"
@@ -1581,9 +1592,7 @@ export function DevicesManager({
                       )}
                     </div>
 
-                    <div className="border-t border-border" />
-
-                    <div className="space-y-2.5">
+                    <div className="space-y-2">
                       <button
                         type="button"
                         disabled={
@@ -1808,8 +1817,10 @@ export function DevicesManager({
                         </button>
                       </div>
                     </div>
+                    </div>
                   </div>
                 </div>
+                )}
 
                 {/* Machine Footer */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/50 px-4 py-3 text-xs text-muted-foreground sm:px-5">
@@ -2433,12 +2444,16 @@ export function DevicesManager({
 
             {(() => {
               const testRes = cameraDevice?.hardware_config?.cameraTest;
-              const isTestingCam = commands.some(
+              const pendingCameraTest = commands.find(
                 (c) =>
                   c.device_id === cameraDevice?.id &&
                   c.command_type === "test_camera" &&
                   c.status === "pending"
               );
+              const isTestingCam = Boolean(pendingCameraTest);
+              const resultReady =
+                Boolean(testRes) &&
+                (!isTestingCam || testRes?.commandId === pendingCameraTest?.id);
               if (!isTestingCam && !testRes) return null;
 
               return (
@@ -2454,7 +2469,7 @@ export function DevicesManager({
                     )}
                   </div>
 
-                  {isTestingCam ? (
+                  {isTestingCam && !resultReady ? (
                     <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                       <Loader2
                         className="h-3.5 w-3.5 animate-spin"

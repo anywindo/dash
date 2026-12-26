@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   Check,
   ChevronDown,
-  FileText,
+  Home,
   Loader2,
   Maximize2,
   Minimize2,
@@ -17,6 +17,14 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isDeviceOnline } from "@/lib/utils";
 import type { DeviceKioskOptions, KioskDevice } from "@/types/database";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { showToast } from "@/components/ui/toast";
 import {
@@ -114,7 +122,14 @@ function mergeKioskOptions(device?: KioskDevice | null): DeviceKioskOptions {
 
 function sameKioskOptions(left: DeviceKioskOptions, right: DeviceKioskOptions): boolean {
   return (Object.keys(DEFAULT_KIOSK_OPTIONS) as Array<keyof DeviceKioskOptions>).every((key) => {
-    if (key === "kioskActive") return true;
+    if (
+      key === "kioskActive" ||
+      key === "termsEnabled" ||
+      key === "termsTitle" ||
+      key === "customTermsMarkdown"
+    ) {
+      return true;
+    }
     return left[key] === right[key];
   });
 }
@@ -143,6 +158,8 @@ export function KioskOptionsManager({
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isTogglingMode, setIsTogglingMode] = useState(false);
+  const [isResettingHome, setIsResettingHome] = useState(false);
+  const [confirmResetHome, setConfirmResetHome] = useState(false);
   const pendingSaveRef = useRef<DeviceKioskOptions | null>(null);
 
   const selectedDevice = useMemo(
@@ -267,7 +284,13 @@ export function KioskOptionsManager({
     if (!selectedDevice) return;
     setIsSaving(true);
     try {
-      const { kioskActive: _omitActive, ...optionsWithoutActive } = draft;
+      const {
+        kioskActive: _omitActive,
+        termsEnabled: _omitTermsEnabled,
+        termsTitle: _omitTermsTitle,
+        customTermsMarkdown: _omitTermsMarkdown,
+        ...optionsWithoutActive
+      } = draft;
       const ok = await pushKioskOptions(
         [selectedDevice],
         optionsWithoutActive,
@@ -292,7 +315,13 @@ export function KioskOptionsManager({
     }
     setIsSaving(true);
     try {
-      const { kioskActive: _omitActive, ...optionsWithoutActive } = draft;
+      const {
+        kioskActive: _omitActive,
+        termsEnabled: _omitTermsEnabled,
+        termsTitle: _omitTermsTitle,
+        customTermsMarkdown: _omitTermsMarkdown,
+        ...optionsWithoutActive
+      } = draft;
       const ok = await pushKioskOptions(
         onlineDevices,
         optionsWithoutActive,
@@ -326,6 +355,34 @@ export function KioskOptionsManager({
       }
     } finally {
       setIsTogglingMode(false);
+    }
+  }
+
+  async function handleResetToHomepage() {
+    if (!selectedDevice || !draft.kioskActive) return;
+    setIsResettingHome(true);
+    try {
+      const res = await fetch(`/api/devices/${selectedDevice.id}/command`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ commandType: "reset_to_idle" }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        throw new Error(json.error || `Gagal mereset layar ${selectedDevice.device_name}`);
+      }
+      setConfirmResetHome(false);
+      showToast(
+        `Perintah reset ke beranda dikirim ke ${selectedDevice.device_name}.`,
+        "success"
+      );
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : "Gagal mereset layar kiosk",
+        "error"
+      );
+    } finally {
+      setIsResettingHome(false);
     }
   }
 
@@ -441,18 +498,18 @@ export function KioskOptionsManager({
       {/* 1. MODE KIOSK */}
       <HigSettingsSection
         title="Mode Kiosk"
-        footer="Pintasan operator: tekan Ctrl+Shift+S (Windows) atau Cmd+Shift+S (macOS) dari layar mana pun di aplikasi kiosk untuk membuka Setelan. Timer dijeda otomatis selama di Setelan."
+        footer="Setelan: Ctrl+Shift+S di Windows/Linux, Cmd+Shift+S di macOS. Timer dijeda selama di Setelan."
       >
         <HigSettingsRow
           label={
-            <span className="flex items-center gap-2">
-              <span>Status:</span>
+            <span>
+              Status:{" "}
               <span
-                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                className={
                   draft.kioskActive
-                    ? "bg-[hsl(var(--ok-bg))] text-[hsl(var(--ok-fg))]"
-                    : "bg-secondary text-muted-foreground"
-                }`}
+                    ? "text-[hsl(var(--ok-fg))]"
+                    : "text-muted-foreground"
+                }
               >
                 {draft.kioskActive ? "Aktif" : "Mati"}
               </span>
@@ -460,37 +517,103 @@ export function KioskOptionsManager({
           }
           description="Kunci iBooth dalam mode layar penuh agar tidak bisa diminimize atau ditutup."
         >
-          <Button
-            type="button"
-            size="sm"
-            variant={draft.kioskActive ? "outline" : "default"}
-            disabled={isTogglingMode || !selectedDevice}
-            onClick={handleToggleKioskActive}
-          >
-            {isTogglingMode ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                Mengirim ke kiosk...
-              </>
-            ) : draft.kioskActive ? (
-              <>
-                <Minimize2 className="h-4 w-4" />
-                Keluar Mode Kiosk
-              </>
-            ) : (
-              <>
-                <Maximize2 className="h-4 w-4" />
-                Masuk Mode Kiosk
-              </>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {draft.kioskActive && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={
+                  isResettingHome || isTogglingMode || !selectedDevice
+                }
+                onClick={() => setConfirmResetHome(true)}
+              >
+                {isResettingHome ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Mengirim...
+                  </>
+                ) : (
+                  <>
+                    <Home className="h-4 w-4" />
+                    Reset ke Beranda
+                  </>
+                )}
+              </Button>
             )}
-          </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={draft.kioskActive ? "outline" : "default"}
+              disabled={isTogglingMode || isResettingHome || !selectedDevice}
+              onClick={handleToggleKioskActive}
+            >
+              {isTogglingMode ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Mengirim ke kiosk...
+                </>
+              ) : draft.kioskActive ? (
+                <>
+                  <Minimize2 className="h-4 w-4" />
+                  Keluar Mode Kiosk
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="h-4 w-4" />
+                  Masuk Mode Kiosk
+                </>
+              )}
+            </Button>
+          </div>
         </HigSettingsRow>
       </HigSettingsSection>
 
-      {/* 2. SESI & SYARAT KIOSK */}
+      <Dialog
+        open={confirmResetHome}
+        onOpenChange={(open) => {
+          if (!isResettingHome) setConfirmResetHome(open);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reset ke Beranda?</DialogTitle>
+            <DialogDescription>
+              Sesi aktif di {selectedDevice?.device_name ?? "kiosk"} akan
+              dibatalkan dan layar dikembalikan ke tampilan awal.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isResettingHome}
+              onClick={() => setConfirmResetHome(false)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              disabled={isResettingHome}
+              onClick={handleResetToHomepage}
+            >
+              {isResettingHome ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Mengirim...
+                </>
+              ) : (
+                "Reset ke Beranda"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 2. SESI KIOSK */}
       <HigSettingsSection
-        title="Sesi & Syarat Kiosk"
-        footer="Atur durasi sesi, batas cetak, dan persetujuan Syarat & Privasi (gulir untuk setuju). Timer baru mulai setelah masuk ke antarmuka utama."
+        title="Sesi Kiosk"
+        footer="Atur durasi sesi dan batas cetak. Timer baru mulai setelah masuk ke antarmuka utama."
       >
         <HigSettingsRow
           htmlFor="kiosk-session-timer"
@@ -537,51 +660,6 @@ export function KioskOptionsManager({
             />
           </div>
         </HigSettingsRow>
-
-        <HigSettingsRow
-          htmlFor="kiosk-terms-enabled"
-          icon={<FileText className="h-4 w-4" />}
-          label="Require Terms & Privacy Acceptance"
-        >
-          <HigSwitch
-            id="kiosk-terms-enabled"
-            checked={draft.termsEnabled}
-            onChange={(checked) => updateField("termsEnabled", checked)}
-          />
-        </HigSettingsRow>
-
-        {draft.termsEnabled && (
-          <>
-            <HigSettingsRow htmlFor="kiosk-terms-title" label="Screen Title">
-              <div className="w-full sm:w-64">
-                <Input
-                  id="kiosk-terms-title"
-                  type="text"
-                  placeholder="Terms & Privacy"
-                  value={draft.termsTitle}
-                  onChange={(e) => updateField("termsTitle", e.target.value)}
-                />
-              </div>
-            </HigSettingsRow>
-
-            <HigSettingsRow
-              htmlFor="kiosk-terms-markdown"
-              label="Custom Terms & Privacy Markdown (optional)"
-              stacked
-            >
-              <textarea
-                id="kiosk-terms-markdown"
-                rows={4}
-                placeholder="Leave empty to use the built-in iBooth Terms of Service & Privacy Policy."
-                value={draft.customTermsMarkdown}
-                onChange={(e) =>
-                  updateField("customTermsMarkdown", e.target.value)
-                }
-                className="w-full rounded-[10px] border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-            </HigSettingsRow>
-          </>
-        )}
       </HigSettingsSection>
 
       {/* 3. AKSES & HEADER */}
@@ -661,7 +739,7 @@ export function KioskOptionsManager({
         </HigSettingsRow>
       </HigSettingsSection>
 
-      {/* 4. KATALOG & NAVIGASI */}
+      {/* 5. KATALOG & NAVIGASI */}
       <HigSettingsSection title="Katalog & Navigasi">
         <HigSettingsRow
           htmlFor="kiosk-disable-cloud"
@@ -712,7 +790,7 @@ export function KioskOptionsManager({
         </HigSettingsRow>
       </HigSettingsSection>
 
-      {/* 5. KAMERA BOOTH */}
+      {/* 6. KAMERA BOOTH */}
       <HigSettingsSection title="Kamera Booth">
         <HigSettingsRow
           htmlFor="kiosk-disable-cam-select"
@@ -787,7 +865,7 @@ export function KioskOptionsManager({
         </HigSettingsRow>
       </HigSettingsSection>
 
-      {/* 6. PRATINJAU, CETAK & BAGIKAN */}
+      {/* 7. PRATINJAU, CETAK & BAGIKAN */}
       <HigSettingsSection title="Pratinjau, Cetak & Bagikan">
         <HigSettingsRow
           htmlFor="kiosk-disable-printing"

@@ -98,7 +98,7 @@ export function MerchantSettingsForm({
             required
             value={defaultPriceIdr}
             onChange={(e) => setDefaultPriceIdr(e.target.value)}
-            className="w-full tabular-nums sm:w-40"
+            className="w-full tabular-nums sm:w-64"
           />
         </HigSettingsRow>
 
@@ -115,7 +115,7 @@ export function MerchantSettingsForm({
             placeholder="Contoh: 10000"
             value={reprintPriceIdr}
             onChange={(e) => setReprintPriceIdr(e.target.value)}
-            className="w-full tabular-nums sm:w-40"
+            className="w-full tabular-nums sm:w-64"
           />
         </HigSettingsRow>
 
@@ -132,7 +132,7 @@ export function MerchantSettingsForm({
             required
             value={qrisExpirySeconds}
             onChange={(e) => setQrisExpirySeconds(e.target.value)}
-            className="w-full tabular-nums sm:w-40"
+            className="w-full tabular-nums sm:w-64"
           />
         </HigSettingsRow>
 

@@ -264,8 +264,14 @@ export async function POST(
             350_000
           );
         }
-        if (isHex(boObj.welcomeAccentColor)) {
-          cleanBo.welcomeAccentColor = boObj.welcomeAccentColor.trim();
+        const sharedAccent = isHex(boObj.welcomeAccentColor)
+          ? boObj.welcomeAccentColor.trim()
+          : isHex(boObj.mainUiAccentColor)
+            ? boObj.mainUiAccentColor.trim()
+            : null;
+        if (sharedAccent) {
+          cleanBo.welcomeAccentColor = sharedAccent;
+          cleanBo.mainUiAccentColor = sharedAccent;
         }
         if (isHex(boObj.welcomeTextColor)) {
           cleanBo.welcomeTextColor = boObj.welcomeTextColor.trim();
@@ -290,10 +296,6 @@ export async function POST(
         if (typeof boObj.mainUiLogoUrl === "string") {
           cleanBo.mainUiLogoUrl = boObj.mainUiLogoUrl.slice(0, 350_000);
         }
-        if (isHex(boObj.mainUiAccentColor)) {
-          cleanBo.mainUiAccentColor = boObj.mainUiAccentColor.trim();
-        }
-
         if (Object.keys(cleanBo).length > 0) {
           commandPayload.brandingOptions = cleanBo;
         }

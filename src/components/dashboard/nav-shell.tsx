@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronRight,
   CreditCard,
+  FileText,
   Images,
   LayoutDashboard,
   LayoutGrid,
@@ -83,6 +84,11 @@ const NAV_GROUPS: NavGroup[] = [
         href: "/dashboard/kiosk",
         label: "Mode Kiosk",
         icon: Maximize2,
+      },
+      {
+        href: "/dashboard/terms",
+        label: "Syarat Kiosk",
+        icon: FileText,
       },
       {
         href: "/dashboard/branding",
@@ -280,7 +286,7 @@ export function DashboardNavShell({
 
   async function handleLogout() {
     const supabase = createBrowserSupabaseClient();
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     router.push("/login");
     router.refresh();
   }
@@ -403,6 +409,15 @@ export function DashboardNavShell({
               })}
             </SidebarGroup>
           ))}
+          <div className="mt-auto border-t border-border/70 px-4 py-3 text-[11px] leading-relaxed text-muted-foreground">
+            <Link href="/legal" className="font-semibold hover:text-foreground">
+              Dokumen hukum
+            </Link>
+            <span aria-hidden="true"> · </span>
+            <Link href="/legal/privacy" className="hover:text-foreground">
+              Privasi
+            </Link>
+          </div>
         </Sidebar>
 
         <main className="min-w-0 flex-1 bg-background">
@@ -534,6 +549,14 @@ export function DashboardNavShell({
             </div>
 
             <div className="shrink-0 border-t border-border/70 bg-card px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">
+              <div className="mb-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <Link href="/legal" onClick={() => closeMobileMenu()} className="font-semibold hover:text-foreground">
+                  Dokumen hukum
+                </Link>
+                <Link href="/legal/privacy" onClick={() => closeMobileMenu()} className="hover:text-foreground">
+                  Privasi
+                </Link>
+              </div>
               <button
                 type="button"
                 onClick={handleLogout}

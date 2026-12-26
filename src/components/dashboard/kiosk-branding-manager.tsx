@@ -75,11 +75,21 @@ const DEFAULT_BRANDING_OPTIONS: DeviceBrandingOptions = {
   ...DEFAULT_MAIN_UI_OPTIONS,
 };
 
-function mergeBrandingOptions(device?: KioskDevice | null): DeviceBrandingOptions {
+function withSharedAccent(options: DeviceBrandingOptions): DeviceBrandingOptions {
+  const accent =
+    options.welcomeAccentColor || options.mainUiAccentColor || "#6d28d9";
   return {
+    ...options,
+    welcomeAccentColor: accent,
+    mainUiAccentColor: accent,
+  };
+}
+
+function mergeBrandingOptions(device?: KioskDevice | null): DeviceBrandingOptions {
+  return withSharedAccent({
     ...DEFAULT_BRANDING_OPTIONS,
     ...(device?.hardware_config?.brandingOptions ?? {}),
-  };
+  });
 }
 
 function sameBrandingOptions(
@@ -232,7 +242,15 @@ export function KioskBrandingManager({
     key: K,
     value: DeviceBrandingOptions[K]
   ) {
-    setDraft((prev) => ({ ...prev, [key]: value }));
+    setDraft((prev) =>
+      key === "welcomeAccentColor" || key === "mainUiAccentColor"
+        ? {
+            ...prev,
+            welcomeAccentColor: String(value),
+            mainUiAccentColor: String(value),
+          }
+        : { ...prev, [key]: value }
+    );
     setIsDirty(true);
   }
 
@@ -317,15 +335,14 @@ export function KioskBrandingManager({
     if (!selectedDevice) return;
     setIsSaving(true);
     try {
+      const payload = withSharedAccent(draft);
       const ok = await pushBranding(
         [selectedDevice],
-        draft,
+        payload,
         `Branding & Sambutan dikirim ke ${selectedDevice.device_name}.`
       );
       if (ok) {
-        pendingSaveRef.current = mergeBrandingOptions({
-          hardware_config: { brandingOptions: draft },
-        } as KioskDevice);
+        pendingSaveRef.current = payload;
         setIsDirty(false);
       }
     } finally {
@@ -341,15 +358,14 @@ export function KioskBrandingManager({
     }
     setIsSaving(true);
     try {
+      const payload = withSharedAccent(draft);
       const ok = await pushBranding(
         onlineDevices,
-        draft,
+        payload,
         `Branding & Sambutan dikirim ke ${onlineDevices.length} perangkat online.`
       );
       if (ok) {
-        pendingSaveRef.current = mergeBrandingOptions({
-          hardware_config: { brandingOptions: draft },
-        } as KioskDevice);
+        pendingSaveRef.current = payload;
         setIsDirty(false);
       }
     } finally {
@@ -475,10 +491,12 @@ export function KioskBrandingManager({
               variant="outline"
               size="sm"
               onClick={() => {
-                setDraft((prev) => ({
-                  ...prev,
-                  ...DEFAULT_WELCOME_OPTIONS,
-                }));
+                setDraft((prev) =>
+                  withSharedAccent({
+                    ...prev,
+                    ...DEFAULT_WELCOME_OPTIONS,
+                  })
+                );
                 setIsDirty(true);
               }}
             >
@@ -743,19 +761,21 @@ export function KioskBrandingManager({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => {
-              setDraft((prev) => ({
-                ...prev,
-                ...DEFAULT_MAIN_UI_OPTIONS,
-              }));
-              setIsDirty(true);
-            }}
+              onClick={() => {
+                setDraft((prev) => ({
+                  ...prev,
+                  mainUiBrandName: DEFAULT_MAIN_UI_OPTIONS.mainUiBrandName,
+                  mainUiTheme: DEFAULT_MAIN_UI_OPTIONS.mainUiTheme,
+                  mainUiLogoUrl: DEFAULT_MAIN_UI_OPTIONS.mainUiLogoUrl,
+                }));
+                setIsDirty(true);
+              }}
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Reset Default
           </Button>
         }
-        footer="Sesuaikan header aplikasi utama dan warna aksen. Hanya diterapkan saat Mode Kiosk aktif dan otomatis kembali normal saat keluar."
+        footer="Sesuaikan header aplikasi utama. Warna aksen mengikuti Warna Aksen di layar sambutan. Hanya diterapkan saat Mode Kiosk aktif dan otomatis kembali normal saat keluar."
       >
         <HigSettingsRow
           htmlFor="branding-main-name"
@@ -831,25 +851,6 @@ export function KioskBrandingManager({
           </div>
         </HigSettingsRow>
 
-        <HigSettingsRow
-          htmlFor="branding-main-accent"
-          label="Warna Aksen UI Utama"
-        >
-          <div className="flex w-full items-center gap-2 sm:w-64">
-            <input
-              id="branding-main-accent"
-              type="color"
-              value={draft.mainUiAccentColor}
-              onChange={(e) => updateField("mainUiAccentColor", e.target.value)}
-              className="h-10 w-12 shrink-0 cursor-pointer rounded-[10px] border border-input bg-background p-1"
-            />
-            <Input
-              type="text"
-              value={draft.mainUiAccentColor}
-              onChange={(e) => updateField("mainUiAccentColor", e.target.value)}
-            />
-          </div>
-        </HigSettingsRow>
       </HigSettingsSection>
 
       {/* Bottom Save Bar */}

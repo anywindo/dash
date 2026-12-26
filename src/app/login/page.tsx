@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import {
@@ -17,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { showToast } from "@/components/ui/toast";
+import { LEGAL_DOCUMENTS, LEGAL_VERSION } from "@/lib/legal";
 
 const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 
@@ -31,6 +33,8 @@ export default function LoginPage() {
     "light"
   );
   const [businessName, setBusinessName] = useState("");
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [legalAccepted, setLegalAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   // const [googleLoading, setGoogleLoading] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -86,12 +90,22 @@ export default function LoginPage() {
     setMode(nextMode);
     setShowPassword(false);
     setStatusMessage(null);
+    setAgeConfirmed(false);
+    setLegalAccepted(false);
     resetCaptcha();
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setStatusMessage(null);
+
+    if (mode === "register" && (!ageConfirmed || !legalAccepted)) {
+      const msg =
+        "Centang konfirmasi usia dan persetujuan dokumen hukum sebelum mendaftar.";
+      setStatusMessage({ type: "error", text: msg });
+      showToast(msg, "error");
+      return;
+    }
 
     if (turnstileSiteKey && !captchaToken) {
       const msg =
@@ -132,6 +146,10 @@ export default function LoginPage() {
           options: {
             data: {
               business_name: businessName.trim() || undefined,
+              legal_version: LEGAL_VERSION,
+              legal_accepted_at: new Date().toISOString(),
+              legal_documents: LEGAL_DOCUMENTS.map((doc) => doc.slug),
+              legal_age_confirmed: true,
             },
             emailRedirectTo: `${window.location.origin}/auth/callback`,
             ...(activeToken ? { captchaToken: activeToken } : {}),
@@ -164,6 +182,9 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           businessName: businessName.trim() || undefined,
+          ...(mode === "register"
+            ? { acceptedLegalVersion: LEGAL_VERSION, ageConfirmed: true }
+            : {}),
         }),
       });
 
@@ -513,6 +534,52 @@ export default function LoginPage() {
                     </label>
                   )}
 
+                  {mode === "register" && (
+                    <div className="space-y-3 rounded-[12px] border border-border/80 bg-secondary/60 px-3 py-3">
+                      <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={ageConfirmed}
+                          onChange={(e) => setAgeConfirmed(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-[#6000ff]"
+                        />
+                        <span>
+                          Saya berusia minimal 18 tahun dan berwenang mewakili
+                          usaha ini.
+                        </span>
+                      </label>
+                      <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={legalAccepted}
+                          onChange={(e) => setLegalAccepted(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-[#6000ff]"
+                        />
+                        <span>
+                          Saya telah membaca dan menyetujui{" "}
+                          {LEGAL_DOCUMENTS.map((doc, index) => (
+                            <span key={doc.slug}>
+                              {index > 0
+                                ? index === LEGAL_DOCUMENTS.length - 1
+                                  ? ", dan "
+                                  : ", "
+                                : ""}
+                              <Link
+                                href={doc.href}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="font-semibold text-primary underline-offset-4 hover:underline"
+                              >
+                                {doc.title}
+                              </Link>
+                            </span>
+                          ))}
+                          .
+                        </span>
+                      </label>
+                    </div>
+                  )}
+
                   {turnstileSiteKey && (
                     <div className="flex flex-col items-center gap-2 pt-1">
                       <Turnstile
@@ -555,7 +622,9 @@ export default function LoginPage() {
                     type="submit"
                     className="h-12 w-full rounded-[12px] text-[15px] font-semibold"
                     disabled={
-                      loading || (Boolean(turnstileSiteKey) && !captchaToken)
+                      loading ||
+                      (Boolean(turnstileSiteKey) && !captchaToken) ||
+                      (mode === "register" && (!ageConfirmed || !legalAccepted))
                     }
                   >
                     {loading
@@ -612,6 +681,24 @@ export default function LoginPage() {
                   </>
                 )} */}
               </div>
+
+              <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
+                <Link href="/legal" className="font-semibold text-primary underline-offset-4 hover:underline">
+                  Dokumen hukum
+                </Link>
+                {" · "}
+                <Link href="/legal/terms" className="underline-offset-4 hover:underline">
+                  Syarat
+                </Link>
+                {" · "}
+                <Link href="/legal/privacy" className="underline-offset-4 hover:underline">
+                  Privasi
+                </Link>
+                {" · "}
+                <Link href="/legal/cookies" className="underline-offset-4 hover:underline">
+                  Cookie
+                </Link>
+              </p>
             </div>
           </div>
         </section>
