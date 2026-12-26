@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isWithinOperatingHours } from "@/lib/deviceSchedule";
 import { formatIdr, isDeviceOnline } from "@/lib/utils";
@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { HigSwitch } from "@/components/ui/hig-settings";
 import {
   Camera,
   Check,
@@ -39,6 +40,7 @@ import {
   Gift,
   Home,
   KeyRound,
+  Loader2,
   LogOut,
   Minus,
   PackagePlus,
@@ -71,6 +73,7 @@ type ConfirmAction =
   | null;
 
 const COMMAND_TTL_MS = 10 * 60 * 1000;
+const AUTO_REFRESH_MS = 15_000;
 const PAPER_PRESETS = [100, 300, 700];
 const FREE_SESSION_PRESETS = [1, 2, 3];
 const DEFAULT_EXPORT_SETTINGS: DeviceExportSettings = {
@@ -81,6 +84,20 @@ const DEFAULT_EXPORT_SETTINGS: DeviceExportSettings = {
   bleed: 2,
   bleedColor: "#ffffff",
 };
+
+function CommandBusyIcon({
+  spinning,
+  idle,
+}: {
+  spinning: boolean;
+  idle: ReactNode;
+}) {
+  return spinning ? (
+    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+  ) : (
+    idle
+  );
+}
 
 function formatCommandLabel(
   commandType: CommandType,
@@ -243,7 +260,17 @@ export function DevicesManager({
   const [commands, setCommands] = useState<DeviceCommand[]>(initialCommands);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyCommand, setBusyCommand] = useState<
+    CommandType | "cancel" | "unbind" | null
+  >(null);
   const [fleetBusy, setFleetBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshingDeviceId, setRefreshingDeviceId] = useState<string | null>(
+    null
+  );
+  const [autoRefreshEnabled, setAutoRefreshEnabled] = useState(true);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null);
+  const refreshInFlightRef = useRef(false);
 
   const [fleetFilter, setFleetFilter] = useState<FleetFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -391,6 +418,28 @@ export function DevicesManager({
     }, 10_000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!autoRefreshEnabled) return undefined;
+
+    const tick = () => {
+      if (document.hidden) return;
+      void refreshDevices(undefined, { silent: true });
+    };
+
+    const timer = setInterval(tick, AUTO_REFRESH_MS);
+    const onVisible = () => {
+      if (!document.hidden) tick();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+    // refreshDevices is recreated each render; the in-flight guard keeps polls safe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRefreshEnabled, tenantId]);
 
   useEffect(() => {
     const supabase = createBrowserSupabaseClient();
@@ -570,6 +619,7 @@ export function DevicesManager({
     password?: string
   ) {
     setBusyId(device.id);
+    setBusyCommand(commandType);
     try {
       const res = await fetch(`/api/devices/${device.id}/command`, {
         method: "POST",
@@ -619,11 +669,13 @@ export function DevicesManager({
       }
     } finally {
       setBusyId(null);
+      setBusyCommand(null);
     }
   }
 
   async function cancelCommand(cmd: DeviceCommand) {
     setBusyId(cmd.device_id);
+    setBusyCommand("cancel");
     try {
       const res = await fetch(`/api/devices/commands/${cmd.id}`, {
         method: "DELETE",
@@ -663,11 +715,13 @@ export function DevicesManager({
       showToast(msg, "error");
     } finally {
       setBusyId(null);
+      setBusyCommand(null);
     }
   }
 
   async function unbindDevice(device: KioskDevice, password: string) {
     setBusyId(device.id);
+    setBusyCommand("unbind");
     try {
       const res = await fetch(`/api/devices/${device.id}`, {
         method: "DELETE",
@@ -689,6 +743,79 @@ export function DevicesManager({
       showToast(msg, "error");
     } finally {
       setBusyId(null);
+      setBusyCommand(null);
+    }
+  }
+
+  async function refreshDevices(
+    deviceId?: string,
+    options?: { silent?: boolean }
+  ) {
+    if (refreshInFlightRef.current) return;
+    refreshInFlightRef.current = true;
+    const silent = Boolean(options?.silent);
+
+    if (!silent) {
+      if (deviceId) {
+        setRefreshingDeviceId(deviceId);
+      } else {
+        setRefreshing(true);
+      }
+    }
+
+    try {
+      const params = deviceId
+        ? `?id=${encodeURIComponent(deviceId)}`
+        : "";
+      const res = await fetch(`/api/devices${params}`, { cache: "no-store" });
+      const json = (await res.json().catch(() => ({}))) as {
+        devices?: KioskDevice[];
+        device?: KioskDevice;
+        commands?: DeviceCommand[];
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(json.error || "Gagal memuat ulang perangkat");
+      }
+
+      if (deviceId && json.device) {
+        setDevices((prev) => {
+          const exists = prev.some((d) => d.id === json.device!.id);
+          return exists
+            ? prev.map((d) => (d.id === json.device!.id ? json.device! : d))
+            : [json.device!, ...prev];
+        });
+        if (Array.isArray(json.commands)) {
+          setCommands((prev) => {
+            const others = prev.filter((c) => c.device_id !== deviceId);
+            return [...json.commands!, ...others]
+              .sort(
+                (a, b) =>
+                  new Date(b.created_at).getTime() -
+                  new Date(a.created_at).getTime()
+              )
+              .slice(0, 50);
+          });
+        }
+      } else {
+        setDevices(json.devices ?? []);
+        setCommands(json.commands ?? []);
+      }
+      const refreshedAt = Date.now();
+      setNowMs(refreshedAt);
+      setLastRefreshedAt(refreshedAt);
+    } catch (err) {
+      if (!silent) {
+        const msg =
+          err instanceof Error ? err.message : "Gagal memuat ulang perangkat";
+        showToast(msg, "error");
+      }
+    } finally {
+      refreshInFlightRef.current = false;
+      if (!silent) {
+        setRefreshing(false);
+        setRefreshingDeviceId(null);
+      }
     }
   }
 
@@ -723,9 +850,9 @@ export function DevicesManager({
 
   return (
     <div className="space-y-5">
-      {devices.length > 0 && (
-        <div className="flex flex-col gap-3 rounded-[12px] border border-border bg-card p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-[12px] border border-border bg-card p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          {devices.length > 0 ? (
             <div className="relative w-full sm:max-w-xs">
               <Search className="pointer-events-none absolute left-3.5 top-4 h-4 w-4 text-muted-foreground" />
               <Input
@@ -735,6 +862,35 @@ export function DevicesManager({
                 className="h-12 rounded-[12px] pl-11 text-base"
               />
             </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Auto refresh akan menampilkan perangkat yang baru terdaftar.
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={refreshing || refreshingDeviceId !== null}
+              aria-busy={refreshing}
+              onClick={() => refreshDevices()}
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              />
+              {refreshing ? "Memuat..." : "Refresh Perangkat"}
+            </Button>
+
+            <label className="inline-flex h-12 items-center gap-2.5 rounded-[12px] border border-border bg-background px-3.5 text-sm font-semibold text-foreground">
+              <HigSwitch
+                id="devices-auto-refresh"
+                checked={autoRefreshEnabled}
+                onChange={setAutoRefreshEnabled}
+                ariaLabel="Auto refresh perangkat"
+              />
+              <span>Auto refresh</span>
+            </label>
 
             {devices.length > 1 && (
               <Button
@@ -755,7 +911,18 @@ export function DevicesManager({
               </Button>
             )}
           </div>
+        </div>
 
+        <p className="text-xs text-muted-foreground">
+          {autoRefreshEnabled
+            ? `Auto refresh setiap ${AUTO_REFRESH_MS / 1000} detik`
+            : "Auto refresh nonaktif"}
+          {lastRefreshedAt
+            ? ` · terakhir ${formatWibTime(new Date(lastRefreshedAt).toISOString())} WIB`
+            : ""}
+        </p>
+
+        {devices.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {filterPills.map((pill) => (
               <button
@@ -770,8 +937,8 @@ export function DevicesManager({
               </button>
             ))}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {devices.length === 0 ? (
         <Card>
@@ -841,6 +1008,10 @@ export function DevicesManager({
             const pendingRestartCmd = pendingByType.get("restart_app");
             const pendingUnlockCmd = pendingByType.get("unlock_settings");
             const pendingLogoutCmd = pendingByType.get("force_logout");
+            const sendingToDevice =
+              busyId === device.id && busyCommand !== null;
+            const sendingCommand =
+              busyId === device.id ? busyCommand : null;
             const activePendingCmd =
               (latestCommand?.status === "pending" &&
               nowMs - new Date(latestCommand.created_at).getTime() <
@@ -948,6 +1119,27 @@ export function DevicesManager({
                           : ` · ${daysLeft} hr`
                         : ""}
                     </span>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={
+                        refreshing ||
+                        refreshingDeviceId === device.id ||
+                        busyId === device.id
+                      }
+                      aria-busy={refreshingDeviceId === device.id}
+                      onClick={() => refreshDevices(device.id)}
+                    >
+                      <RefreshCw
+                        className={`h-4 w-4 ${
+                          refreshingDeviceId === device.id ? "animate-spin" : ""
+                        }`}
+                      />
+                      {refreshingDeviceId === device.id
+                        ? "Memuat..."
+                        : "Refresh"}
+                    </Button>
 
                     <Button
                       type="button"
@@ -1406,9 +1598,23 @@ export function DevicesManager({
                           });
                         }}
                         className="touch-action-btn touch-action-hero"
+                        aria-busy={
+                          sendingCommand === "grant_free_session" ||
+                          Boolean(pendingFreeCmd)
+                        }
                       >
-                        <Gift className="h-5 w-5" />
-                        {pendingFreeCmd ? "Menunggu Kiosk..." : "Sesi Gratis"}
+                        <CommandBusyIcon
+                          spinning={
+                            sendingCommand === "grant_free_session" ||
+                            Boolean(pendingFreeCmd)
+                          }
+                          idle={<Gift className="h-5 w-5" />}
+                        />
+                        {sendingCommand === "grant_free_session"
+                          ? "Mengirim..."
+                          : pendingFreeCmd
+                            ? "Menunggu Kiosk..."
+                            : "Sesi Gratis"}
                       </button>
 
                       <div className="grid grid-cols-2 gap-2.5">
@@ -1421,9 +1627,23 @@ export function DevicesManager({
                             setConfirmAction({ type: "reset_to_idle", device })
                           }
                           className="touch-action-btn touch-action-secondary"
+                          aria-busy={
+                            sendingCommand === "reset_to_idle" ||
+                            Boolean(pendingResetCmd)
+                          }
                         >
-                          <Home className="h-4 w-4" />
-                          {pendingResetCmd ? "Menunggu..." : "Reset Layar"}
+                          <CommandBusyIcon
+                            spinning={
+                              sendingCommand === "reset_to_idle" ||
+                              Boolean(pendingResetCmd)
+                            }
+                            idle={<Home className="h-4 w-4" />}
+                          />
+                          {sendingCommand === "reset_to_idle"
+                            ? "Mengirim..."
+                            : pendingResetCmd
+                              ? "Menunggu..."
+                              : "Reset Layar"}
                         </button>
 
                         <button
@@ -1435,9 +1655,23 @@ export function DevicesManager({
                             setConfirmAction({ type: "test_print", device })
                           }
                           className="touch-action-btn touch-action-secondary"
+                          aria-busy={
+                            sendingCommand === "test_print" ||
+                            Boolean(pendingTestPrintCmd)
+                          }
                         >
-                          <Printer className="h-4 w-4" />
-                          {pendingTestPrintCmd ? "Menunggu..." : "Test Print"}
+                          <CommandBusyIcon
+                            spinning={
+                              sendingCommand === "test_print" ||
+                              Boolean(pendingTestPrintCmd)
+                            }
+                            idle={<Printer className="h-4 w-4" />}
+                          />
+                          {sendingCommand === "test_print"
+                            ? "Mengirim..."
+                            : pendingTestPrintCmd
+                              ? "Menunggu..."
+                              : "Test Print"}
                         </button>
 
                         <button
@@ -1449,9 +1683,23 @@ export function DevicesManager({
                             setConfirmAction({ type: "reload_ui", device })
                           }
                           className="touch-action-btn touch-action-secondary"
+                          aria-busy={
+                            sendingCommand === "reload_ui" ||
+                            Boolean(pendingReloadCmd)
+                          }
                         >
-                          <RefreshCw className="h-4 w-4" />
-                          {pendingReloadCmd ? "Menunggu..." : "Reload UI"}
+                          <CommandBusyIcon
+                            spinning={
+                              sendingCommand === "reload_ui" ||
+                              Boolean(pendingReloadCmd)
+                            }
+                            idle={<RefreshCw className="h-4 w-4" />}
+                          />
+                          {sendingCommand === "reload_ui"
+                            ? "Mengirim..."
+                            : pendingReloadCmd
+                              ? "Menunggu..."
+                              : "Reload UI"}
                         </button>
 
                         <button
@@ -1463,9 +1711,23 @@ export function DevicesManager({
                             setConfirmAction({ type: "restart_app", device })
                           }
                           className="touch-action-btn touch-action-secondary"
+                          aria-busy={
+                            sendingCommand === "restart_app" ||
+                            Boolean(pendingRestartCmd)
+                          }
                         >
-                          <Power className="h-4 w-4" />
-                          {pendingRestartCmd ? "Menunggu..." : "Restart App"}
+                          <CommandBusyIcon
+                            spinning={
+                              sendingCommand === "restart_app" ||
+                              Boolean(pendingRestartCmd)
+                            }
+                            idle={<Power className="h-4 w-4" />}
+                          />
+                          {sendingCommand === "restart_app"
+                            ? "Mengirim..."
+                            : pendingRestartCmd
+                              ? "Menunggu..."
+                              : "Restart App"}
                         </button>
 
                         <button
@@ -1480,11 +1742,23 @@ export function DevicesManager({
                             })
                           }
                           className="touch-action-btn touch-action-secondary col-span-2"
+                          aria-busy={
+                            sendingCommand === "unlock_settings" ||
+                            Boolean(pendingUnlockCmd)
+                          }
                         >
-                          <KeyRound className="h-4 w-4" />
-                          {pendingUnlockCmd
-                            ? "Menunggu..."
-                            : "Unlock Setelan (5 Menit)"}
+                          <CommandBusyIcon
+                            spinning={
+                              sendingCommand === "unlock_settings" ||
+                              Boolean(pendingUnlockCmd)
+                            }
+                            idle={<KeyRound className="h-4 w-4" />}
+                          />
+                          {sendingCommand === "unlock_settings"
+                            ? "Mengirim..."
+                            : pendingUnlockCmd
+                              ? "Menunggu..."
+                              : "Unlock Setelan (5 Menit)"}
                         </button>
                       </div>
 
@@ -1498,9 +1772,23 @@ export function DevicesManager({
                             setConfirmAction({ type: "force_logout", device })
                           }
                           className="touch-action-btn touch-action-secondary"
+                          aria-busy={
+                            sendingCommand === "force_logout" ||
+                            Boolean(pendingLogoutCmd)
+                          }
                         >
-                          <LogOut className="h-4 w-4" />
-                          {pendingLogoutCmd ? "Menunggu..." : "Force Logout"}
+                          <CommandBusyIcon
+                            spinning={
+                              sendingCommand === "force_logout" ||
+                              Boolean(pendingLogoutCmd)
+                            }
+                            idle={<LogOut className="h-4 w-4" />}
+                          />
+                          {sendingCommand === "force_logout"
+                            ? "Mengirim..."
+                            : pendingLogoutCmd
+                              ? "Menunggu..."
+                              : "Force Logout"}
                         </button>
 
                         <button
@@ -1510,9 +1798,13 @@ export function DevicesManager({
                             setConfirmAction({ type: "unbind", device })
                           }
                           className="touch-action-btn touch-action-danger"
+                          aria-busy={sendingCommand === "unbind"}
                         >
-                          <Trash2 className="h-4 w-4" />
-                          Unbind
+                          <CommandBusyIcon
+                            spinning={sendingCommand === "unbind"}
+                            idle={<Trash2 className="h-4 w-4" />}
+                          />
+                          {sendingCommand === "unbind" ? "Melepas..." : "Unbind"}
                         </button>
                       </div>
                     </div>
@@ -1541,25 +1833,41 @@ export function DevicesManager({
                       )}
                   </span>
 
-                  {latestCommand && (
+                  {(sendingToDevice || latestCommand) && (
                     <div className="flex items-center gap-2">
                       <span
                         className={
-                          latestCommand.status === "acknowledged"
-                            ? "font-semibold text-[hsl(var(--ok-fg))]"
-                            : latestCommand.status === "pending"
-                              ? "font-semibold text-[hsl(var(--warn-fg))]"
+                          sendingToDevice || latestCommand?.status === "pending"
+                            ? "inline-flex items-center gap-1.5 font-semibold text-[hsl(var(--warn-fg))]"
+                            : latestCommand?.status === "acknowledged"
+                              ? "font-semibold text-[hsl(var(--ok-fg))]"
                               : "text-muted-foreground"
                         }
                       >
-                        {latestCommand.status === "pending" &&
-                          `Perintah ${formatCommandLabel(latestCommand.command_type, latestCommand.payload)} menunggu kiosk...`}
-                        {latestCommand.status === "acknowledged" &&
-                          `Perintah ${formatCommandLabel(latestCommand.command_type, latestCommand.payload)} diterima (${formatWibTime(latestCommand.acknowledged_at ?? latestCommand.created_at)} WIB)`}
-                        {latestCommand.status === "expired" &&
-                          `Perintah ${formatCommandLabel(latestCommand.command_type, latestCommand.payload)} kedaluwarsa`}
+                        {(sendingToDevice ||
+                          latestCommand?.status === "pending") && (
+                          <Loader2
+                            className="h-3.5 w-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {sendingToDevice
+                          ? busyCommand === "cancel"
+                            ? "Membatalkan perintah..."
+                            : busyCommand === "unbind"
+                              ? "Melepas perangkat..."
+                              : `Mengirim ${formatCommandLabel(
+                                  busyCommand as CommandType
+                                )} ke kiosk...`
+                          : latestCommand?.status === "pending"
+                            ? `Perintah ${formatCommandLabel(latestCommand.command_type, latestCommand.payload)} menunggu kiosk...`
+                            : latestCommand?.status === "acknowledged"
+                              ? `Perintah ${formatCommandLabel(latestCommand.command_type, latestCommand.payload)} diterima (${formatWibTime(latestCommand.acknowledged_at ?? latestCommand.created_at)} WIB)`
+                              : latestCommand
+                                ? `Perintah ${formatCommandLabel(latestCommand.command_type, latestCommand.payload)} kedaluwarsa`
+                                : null}
                       </span>
-                      {activePendingCmd && (
+                      {activePendingCmd && !sendingToDevice && (
                         <button
                           type="button"
                           disabled={busyId === device.id}
@@ -1583,7 +1891,7 @@ export function DevicesManager({
       <Dialog
         open={Boolean(confirmAction)}
         onOpenChange={(open) => {
-          if (!open) {
+          if (!open && busyCommand === null) {
             setConfirmAction(null);
             setConfirmPassword("");
           }
@@ -1722,6 +2030,7 @@ export function DevicesManager({
             <Button
               type="button"
               variant="outline"
+              disabled={busyCommand !== null}
               onClick={() => {
                 setConfirmAction(null);
                 setConfirmPassword("");
@@ -1777,7 +2086,18 @@ export function DevicesManager({
                 }
               }}
             >
-              Ya, Lanjutkan
+              {busyCommand !== null || fleetBusy ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  {busyCommand === "unbind"
+                    ? "Melepas..."
+                    : fleetBusy
+                      ? "Menerapkan..."
+                      : "Mengirim ke kiosk..."}
+                </>
+              ) : (
+                "Ya, Lanjutkan"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2135,7 +2455,11 @@ export function DevicesManager({
                   </div>
 
                   {isTestingCam ? (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Loader2
+                        className="h-3.5 w-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
                       Mengambil snapshot dari kamera kiosk...
                     </p>
                   ) : testRes?.ok ? (
@@ -2173,6 +2497,7 @@ export function DevicesManager({
                 type="button"
                 variant="outline"
                 disabled={busyId !== null}
+                aria-busy={busyCommand === "test_camera"}
                 onClick={async () => {
                   if (!cameraDevice) return;
                   await sendCommand(
@@ -2182,8 +2507,11 @@ export function DevicesManager({
                   );
                 }}
               >
-                <Camera className="h-4 w-4" />
-                Tes Kamera
+                <CommandBusyIcon
+                  spinning={busyCommand === "test_camera"}
+                  idle={<Camera className="h-4 w-4" />}
+                />
+                {busyCommand === "test_camera" ? "Mengirim..." : "Tes Kamera"}
               </Button>
               <div className="flex items-center justify-end gap-2.5">
                 <Button
@@ -2193,8 +2521,22 @@ export function DevicesManager({
                 >
                   Batal
                 </Button>
-                <Button type="submit" disabled={busyId !== null}>
-                  Terapkan ke Kiosk
+                <Button
+                  type="submit"
+                  disabled={busyId !== null}
+                  aria-busy={busyCommand === "update_hardware_settings"}
+                >
+                  {busyCommand === "update_hardware_settings" ? (
+                    <>
+                      <Loader2
+                        className="h-4 w-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                      Mengirim ke kiosk...
+                    </>
+                  ) : (
+                    "Terapkan ke Kiosk"
+                  )}
                 </Button>
               </div>
             </DialogFooter>
@@ -2409,13 +2751,17 @@ export function DevicesManager({
                   type="button"
                   variant="outline"
                   disabled={busyId !== null}
+                  aria-busy={busyCommand === "test_print"}
                   onClick={async () => {
                     if (!printerDevice) return;
                     await sendCommand(printerDevice, "test_print");
                   }}
                 >
-                  <Printer className="h-4 w-4" />
-                  Test Print
+                  <CommandBusyIcon
+                    spinning={busyCommand === "test_print"}
+                    idle={<Printer className="h-4 w-4" />}
+                  />
+                  {busyCommand === "test_print" ? "Mengirim..." : "Test Print"}
                 </Button>
               ) : (
                 <span />
@@ -2428,8 +2774,22 @@ export function DevicesManager({
                 >
                   Batal
                 </Button>
-                <Button type="submit" disabled={busyId !== null}>
-                  Terapkan ke Kiosk
+                <Button
+                  type="submit"
+                  disabled={busyId !== null}
+                  aria-busy={busyCommand === "update_hardware_settings"}
+                >
+                  {busyCommand === "update_hardware_settings" ? (
+                    <>
+                      <Loader2
+                        className="h-4 w-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                      Mengirim ke kiosk...
+                    </>
+                  ) : (
+                    "Terapkan ke Kiosk"
+                  )}
                 </Button>
               </div>
             </DialogFooter>
@@ -2639,8 +2999,22 @@ export function DevicesManager({
                 >
                   Batal
                 </Button>
-                <Button type="submit" disabled={busyId !== null}>
-                  Terapkan ke Kiosk
+                <Button
+                  type="submit"
+                  disabled={busyId !== null}
+                  aria-busy={busyCommand === "update_hardware_settings"}
+                >
+                  {busyCommand === "update_hardware_settings" ? (
+                    <>
+                      <Loader2
+                        className="h-4 w-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                      Mengirim ke kiosk...
+                    </>
+                  ) : (
+                    "Terapkan ke Kiosk"
+                  )}
                 </Button>
               </div>
             </DialogFooter>

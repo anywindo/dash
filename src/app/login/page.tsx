@@ -9,10 +9,6 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  MonitorSmartphone,
-  QrCode,
-  ShieldCheck,
-  Wrench,
 } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -23,24 +19,6 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { showToast } from "@/components/ui/toast";
 
 const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
-
-const HIGHLIGHTS = [
-  {
-    icon: MonitorSmartphone,
-    title: "Status mesin dan kertas",
-    body: "Pantau heartbeat, kertas cetak, dan lisensi tiap kiosk dari satu layar.",
-  },
-  {
-    icon: QrCode,
-    title: "Pembayaran dengan server key sendiri",
-    body: "Server key Midtrans dienkripsi di server dan hanya bisa ditulis.",
-  },
-  {
-    icon: Wrench,
-    title: "Kendali jarak jauh",
-    body: "Mode maintenance, sesi gratis, dan unbind tanpa mendatangi mesin.",
-  },
-];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -54,7 +32,7 @@ export default function LoginPage() {
   );
   const [businessName, setBusinessName] = useState("");
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
+  // const [googleLoading, setGoogleLoading] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [turnstileFailed, setTurnstileFailed] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
@@ -221,26 +199,26 @@ export default function LoginPage() {
     }
   }
 
-  async function handleGoogleLogin() {
-    setStatusMessage(null);
-    setGoogleLoading(true);
-    try {
-      const supabase = createBrowserSupabaseClient();
-      const { error: oauthErr } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-        },
-      });
-      if (oauthErr) throw oauthErr;
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Gagal masuk dengan Google";
-      setStatusMessage({ type: "error", text: msg });
-      showToast(msg, "error");
-      setGoogleLoading(false);
-    }
-  }
+  // async function handleGoogleLogin() {
+  //   setStatusMessage(null);
+  //   setGoogleLoading(true);
+  //   try {
+  //     const supabase = createBrowserSupabaseClient();
+  //     const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+  //       provider: "google",
+  //       options: {
+  //         redirectTo: `${window.location.origin}/auth/callback`,
+  //       },
+  //     });
+  //     if (oauthErr) throw oauthErr;
+  //   } catch (err) {
+  //     const msg =
+  //       err instanceof Error ? err.message : "Gagal masuk dengan Google";
+  //     setStatusMessage({ type: "error", text: msg });
+  //     showToast(msg, "error");
+  //     setGoogleLoading(false);
+  //   }
+  // }
 
   const pageHeading =
     mode === "login"
@@ -261,7 +239,7 @@ export default function LoginPage() {
       <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-[1.08fr_0.92fr]">
         {/* Desktop Editorial Brand Canvas */}
         <aside className="hidden lg:flex lg:p-4">
-          <div className="relative flex w-full flex-col justify-between overflow-hidden rounded-[24px] bg-[#090d1f] p-10 text-white shadow-xl ring-1 ring-white/10">
+          <div className="relative flex w-full flex-col overflow-hidden rounded-[24px] bg-[#090d1f] p-10 text-white shadow-xl ring-1 ring-white/10">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/mainsite_bg.jpg"
@@ -277,56 +255,14 @@ export default function LoginPage() {
             <div className="relative z-10 flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/logo.png" alt="iBooth" className="h-8 w-auto" />
-              <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-white/90 backdrop-blur-sm">
-                Dash
-              </span>
             </div>
 
-            <div className="relative z-10 my-auto space-y-8 py-8">
-              <div className="space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-violet-200/80">
-                  Pusat Kontrol Kiosk
-                </p>
-                <h2 className="max-w-[15ch] text-[38px] font-extrabold leading-[1.06] tracking-[-0.03em] text-white xl:text-[42px]">
-                  Satu dashboard untuk semua mesin iBooth.
-                </h2>
-                <p className="max-w-[44ch] text-[15px] leading-relaxed text-white/75">
-                  Harga sesi, pembayaran, dan status perangkat kiosk dalam satu
-                  tempat.
-                </p>
-              </div>
-
-              <ul className="space-y-3">
-                {HIGHLIGHTS.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <li
-                      key={item.title}
-                      className="flex items-start gap-3.5 rounded-2xl border border-white/20 bg-[#090f24]/45 p-4 backdrop-blur-md"
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-violet-200">
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold leading-snug text-white">
-                          {item.title}
-                        </p>
-                        <p className="mt-0.5 text-[13px] leading-relaxed text-white/70">
-                          {item.body}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-
-            <div className="relative z-10 flex items-center justify-between gap-4 border-t border-white/10 pt-5 text-xs text-white/60">
-              <span>iBooth — photobooth kiosk control</span>
-              <span className="inline-flex items-center gap-1.5 font-medium text-white/75">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                AES-256-GCM BYOK
-              </span>
+            <div className="relative z-10 my-auto py-8">
+              <h2 className="max-w-[15ch] text-[38px] font-extrabold leading-[1.06] tracking-[-0.03em] text-white xl:text-[42px]">
+                Satu{" "}
+                <span className="font-light italic">dashboard</span> untuk semua
+                mesin <span className="font-light">iBooth</span>.
+              </h2>
             </div>
           </div>
         </aside>
@@ -366,9 +302,6 @@ export default function LoginPage() {
                   alt="iBooth"
                   className="h-[22px] w-auto"
                 />
-                <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white/90">
-                  Dash
-                </span>
               </div>
               <ThemeToggle className="h-9 w-9 rounded-full bg-white/10 text-white backdrop-blur-sm hover:bg-white/20" />
             </div>
@@ -635,7 +568,7 @@ export default function LoginPage() {
                   </Button>
                 </form>
 
-                {mode !== "forgot" && (
+                {/* {mode !== "forgot" && (
                   <>
                     <div className="my-4 flex items-center gap-3">
                       <div className="h-px flex-1 bg-border" />
@@ -677,16 +610,8 @@ export default function LoginPage() {
                         : "Masuk dengan Google"}
                     </Button>
                   </>
-                )}
+                )} */}
               </div>
-
-              <p className="mt-5 flex items-center justify-center gap-1.5 text-[11.5px] text-muted-foreground">
-                <ShieldCheck
-                  className="h-3.5 w-3.5 shrink-0 text-primary"
-                  aria-hidden="true"
-                />
-                <span>Server key Midtrans terenkripsi AES-256-GCM</span>
-              </p>
             </div>
           </div>
         </section>

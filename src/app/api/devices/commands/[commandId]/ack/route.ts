@@ -36,6 +36,7 @@ export async function POST(
       .eq("id", commandId)
       .eq("device_id", auth.device.id)
       .eq("tenant_id", auth.tenant.id)
+      .eq("status", "pending")
       .select("id, status, acknowledged_at")
       .maybeSingle();
 
@@ -43,9 +44,33 @@ export async function POST(
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
     if (!command) {
+      const { data: existing, error: fetchErr } = await auth.admin
+        .from("device_commands")
+        .select("id, status, acknowledged_at")
+        .eq("id", commandId)
+        .eq("device_id", auth.device.id)
+        .eq("tenant_id", auth.tenant.id)
+        .maybeSingle();
+
+      if (fetchErr) {
+        return NextResponse.json({ error: fetchErr.message }, { status: 500 });
+      }
+      if (!existing) {
+        return NextResponse.json(
+          { error: "Command tidak ditemukan" },
+          { status: 404 }
+        );
+      }
+      if (existing.status === "acknowledged") {
+        return NextResponse.json({ command: existing, alreadyAcknowledged: true });
+      }
       return NextResponse.json(
-        { error: "Command tidak ditemukan" },
-        { status: 404 }
+        {
+          error: "Command sudah tidak aktif",
+          command: existing,
+          code: "COMMAND_NOT_PENDING",
+        },
+        { status: 409 }
       );
     }
 

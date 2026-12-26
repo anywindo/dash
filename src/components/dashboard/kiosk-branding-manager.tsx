@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   Eye,
+  Loader2,
   MonitorSmartphone,
   RotateCcw,
   Save,
@@ -436,7 +437,14 @@ export function KioskBrandingManager({
               disabled={isSaving}
               onClick={handleApplyToAllOnline}
             >
-              Terapkan ke Semua Online
+              {isSaving ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Mengirim ke kiosk...
+                </>
+              ) : (
+                "Terapkan ke Semua Online"
+              )}
             </Button>
           )}
           <Button
@@ -445,12 +453,14 @@ export function KioskBrandingManager({
             disabled={isSaving || !selectedDevice}
             onClick={handleSaveToSelected}
           >
-            {isDirty ? (
+            {isSaving ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : isDirty ? (
               <Save className="h-4 w-4" />
             ) : (
               <Check className="h-4 w-4" />
             )}
-            {isSaving ? "Mengirim..." : "Terapkan ke Kiosk"}
+            {isSaving ? "Mengirim ke kiosk..." : "Terapkan ke Kiosk"}
           </Button>
         </div>
       </div>
@@ -869,8 +879,12 @@ export function KioskBrandingManager({
               disabled={isSaving}
               onClick={handleSaveToSelected}
             >
-              <Save className="h-4 w-4" />
-              {isSaving ? "Mengirim..." : "Terapkan ke Kiosk"}
+              {isSaving ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
+              {isSaving ? "Mengirim ke kiosk..." : "Terapkan ke Kiosk"}
             </Button>
           </div>
         </div>

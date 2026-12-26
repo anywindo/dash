@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   FileText,
+  Loader2,
   Maximize2,
   Minimize2,
   MonitorSmartphone,
@@ -409,7 +410,14 @@ export function KioskOptionsManager({
               disabled={isSaving}
               onClick={handleApplyToAllOnline}
             >
-              Terapkan ke Semua Online
+              {isSaving ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Mengirim ke kiosk...
+                </>
+              ) : (
+                "Terapkan ke Semua Online"
+              )}
             </Button>
           )}
           <Button
@@ -418,12 +426,14 @@ export function KioskOptionsManager({
             disabled={isSaving || !selectedDevice}
             onClick={handleSaveToSelected}
           >
-            {isDirty ? (
+            {isSaving ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : isDirty ? (
               <Save className="h-4 w-4" />
             ) : (
               <Check className="h-4 w-4" />
             )}
-            {isSaving ? "Mengirim..." : "Terapkan ke Kiosk"}
+            {isSaving ? "Mengirim ke kiosk..." : "Terapkan ke Kiosk"}
           </Button>
         </div>
       </div>
@@ -457,7 +467,12 @@ export function KioskOptionsManager({
             disabled={isTogglingMode || !selectedDevice}
             onClick={handleToggleKioskActive}
           >
-            {draft.kioskActive ? (
+            {isTogglingMode ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Mengirim ke kiosk...
+              </>
+            ) : draft.kioskActive ? (
               <>
                 <Minimize2 className="h-4 w-4" />
                 Keluar Mode Kiosk
@@ -862,8 +877,12 @@ export function KioskOptionsManager({
               disabled={isSaving}
               onClick={handleSaveToSelected}
             >
-              <Save className="h-4 w-4" />
-              {isSaving ? "Mengirim..." : "Terapkan ke Kiosk"}
+              {isSaving ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
+              {isSaving ? "Mengirim ke kiosk..." : "Terapkan ke Kiosk"}
             </Button>
           </div>
         </div>
